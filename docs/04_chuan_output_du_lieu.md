@@ -87,7 +87,7 @@ Mỗi thành viên khi tạo file `.parquet` của ngôn ngữ mình phải tuâ
 
 ## 4. Chuẩn báo cáo dữ liệu và bảng baseline Tuần 1
 
-Báo cáo dạng Markdown được commit lên Git (qua Pull Request từ nhánh `p1/...`, `p2/...`, `p3/...`, `p4/...`) tại:
+Báo cáo dạng Markdown được commit lên Git (qua Pull Request từ nhánh `feat/p1-*`, `feat/p2-*`, `feat/p3-*`, `feat/p4-*`) tại:
 
 - Người 1 (Bằng): `reports/week1/p1_python/data_and_baseline.md`
 - Người 2 (Mạnh): `reports/week1/p2_java/data_and_baseline.md`

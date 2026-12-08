@@ -22,15 +22,15 @@
 
 ## 2. Quy ước nhánh Git của Người 1
 
-Luôn tạo nhánh bắt đầu bằng `p1/`:
-- Tuần 1: `p1/python-data-baseline`, `p1/plugin-hello-world`
-- Tuần 2: `p1/python-finetune-report`, `p1/plugin-workspace-scan`
-- Tuần 3: `p1/plugin-treeview-actions`
-- Tuần 4: `p1/plugin-polish-docs`
+Luôn tạo nhánh bắt đầu bằng `feat/p1-`:
+- Tuần 1: `feat/p1-python-data-baseline`, `feat/p1-plugin-hello-world`
+- Tuần 2: `feat/p1-python-finetune-report`, `feat/p1-plugin-workspace-scan`
+- Tuần 3: `feat/p1-plugin-treeview-actions`
+- Tuần 4: `feat/p1-plugin-polish-docs`
 
 ```bash
 git checkout main && git pull origin main
-git checkout -b p1/python-data-baseline
+git checkout -b feat/p1-python-data-baseline
 ```
 
 ---

@@ -24,15 +24,15 @@
 
 ## 2. Quy ước nhánh Git của Người 4
 
-Luôn tạo nhánh bắt đầu bằng `p4/`:
-- Tuần 1: `p4/repo-setup-and-guides`, `p4/cvefixes-extract`, `p4/ml-training-pipeline`
-- Tuần 2: `p4/multilang-model-predict`
-- Tuần 3: `p4/xai-cpu-docker`
-- Tuần 4: `p4/clean-deploy-and-slides`
+Luôn tạo nhánh bắt đầu bằng `feat/p4-`:
+- Tuần 1: `feat/p4-repo-setup-and-guides`, `feat/p4-cvefixes-extract`, `feat/p4-ml-training-pipeline`
+- Tuần 2: `feat/p4-multilang-model-predict`
+- Tuần 3: `feat/p4-xai-cpu-docker`
+- Tuần 4: `feat/p4-clean-deploy-and-slides`
 
 ```bash
 git checkout main && git pull origin main
-git checkout -b p4/cvefixes-extract
+git checkout -b feat/p4-ml-training-pipeline
 ```
 
 ---

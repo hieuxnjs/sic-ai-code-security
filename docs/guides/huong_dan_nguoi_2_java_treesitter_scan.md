@@ -25,15 +25,15 @@
 
 ## 2. Quy ước nhánh Git của Người 2
 
-Luôn tạo nhánh bắt đầu bằng `p2/`:
-- Tuần 1: `p2/java-data-baseline`, `p2/treesitter-extractor`
-- Tuần 2: `p2/java-finetune-report`, `p2/scan-semgrep-endpoint`
-- Tuần 3: `p2/scan-model-ensemble`
-- Tuần 4: `p2/final-evaluation-reports`
+Luôn tạo nhánh bắt đầu bằng `feat/p2-`:
+- Tuần 1: `feat/p2-java-data-baseline`, `feat/p2-treesitter-extractor`
+- Tuần 2: `feat/p2-java-finetune-report`, `feat/p2-scan-semgrep-endpoint`
+- Tuần 3: `feat/p2-scan-model-ensemble`
+- Tuần 4: `feat/p2-final-evaluation-reports`
 
 ```bash
 git checkout main && git pull origin main
-git checkout -b p2/treesitter-extractor
+git checkout -b feat/p2-treesitter-extractor
 ```
 
 ---

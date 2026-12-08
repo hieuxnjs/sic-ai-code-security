@@ -24,11 +24,11 @@ cp ai-service/.env.example ai-service/.env
 ## 2. Quy tắc vàng khi làm việc với Git
 
 1. **KHÔNG push thẳng lên `main`:** Mọi thay đổi đều đi qua nhánh cá nhân và mở **Pull Request (PR)**.
-2. **Đặt tên nhánh đúng tiền tố vai trò:**
-   - **Người 1 (Bằng):** `p1/<ten-cong-viec>` (VD: `p1/python-dataset`, `p1/plugin-hello-world`)
-   - **Người 2 (Mạnh):** `p2/<ten-cong-viec>` (VD: `p2/java-dataset`, `p2/treesitter-parser`)
-   - **Người 3 (Bảo):** `p3/<ten-cong-viec>` (VD: `p3/jsts-dataset`, `p3/mock-ai-service`)
-   - **Người 4 (Hiếu):** `p4/<ten-cong-viec>` (VD: `p4/cvefixes-extract`, `p4/ml-pipeline`)
+2. **Đặt tên nhánh đúng tiền tố vai trò (`feat/p<số>-*`):**
+   - **Người 1 (Bằng):** `feat/p1-<ten-cong-viec>` (VD: `feat/p1-python-dataset`, `feat/p1-plugin-hello-world`)
+   - **Người 2 (Mạnh):** `feat/p2-<ten-cong-viec>` (VD: `feat/p2-java-dataset`, `feat/p2-treesitter-parser`)
+   - **Người 3 (Bảo):** `feat/p3-<ten-cong-viec>` (VD: `feat/p3-jsts-dataset`, `feat/p3-mock-ai-service`)
+   - **Người 4 (Hiếu):** `feat/p4-<ten-cong-viec>` (VD: `feat/p4-cvefixes-extract`, `feat/p4-ml-pipeline`)
 3. **KHÔNG đưa lên Git các file sau** (đã cấu hình trong `.gitignore`, tuyệt đối không dùng `git add -f`):
    - Dữ liệu lớn: `data/raw/*`, `data/processed/*`, `*.parquet`, `*.sqlite`, `*.db`, `*.zip`
    - Trọng số mô hình: `checkpoints/*`, `*.pt`, `*.bin`, `*.safetensors`, `*.onnx`, `*.pkl`
@@ -43,7 +43,7 @@ cp ai-service/.env.example ai-service/.env
 ```bash
 git checkout main
 git pull origin main
-git checkout -b p<SO_CUA_BAN>/<ten-viec-ngan-gon>
+git checkout -b feat/p<SO_CUA_BAN>-<ten-viec-ngan-gon>
 ```
 
 ### Bước 2: Kiểm tra file trước khi commit
@@ -58,10 +58,10 @@ git status
 ### Bước 3: Commit nhỏ, thông điệp rõ ràng và đẩy lên GitHub
 ```bash
 git add <cac-file-cua-ban>
-git commit -m "p<SO_CUA_BAN>: <mô tả ngắn việc đã làm>"
-git push -u origin p<SO_CUA_BAN>/<ten-viec-ngan-gon>
+git commit -m "feat(p<SO_CUA_BAN>): <mô tả ngắn việc đã làm>"
+git push -u origin feat/p<SO_CUA_BAN>-<ten-viec-ngan-gon>
 ```
 
 ### Bước 4: Mở Pull Request (PR)
-- Lên GitHub mở Pull Request từ nhánh `p<SO_CUA_BAN>/...` vào `main`.
+- Lên GitHub mở Pull Request từ nhánh `feat/p<SO_CUA_BAN>-*` vào `main`.
 - Điền đầy đủ mẫu kiểm tra trong `.github/pull_request_template.md` và nhờ ít nhất 1 thành viên khác đọc chéo rồi mới Merge.

@@ -25,15 +25,15 @@
 
 ## 2. Quy ước nhánh Git của Người 3
 
-Luôn tạo nhánh bắt đầu bằng `p3/`:
-- Tuần 1: `p3/jsts-data-baseline`, `p3/mock-ai-service-openapi`
-- Tuần 2: `p3/jsts-finetune-report`, `p3/prompts-and-sandbox`, `p3/openapi-v1`
-- Tuần 3: `p3/ondemand-endpoints-llm`
-- Tuần 4: `p3/system-testing-report`
+Luôn tạo nhánh bắt đầu bằng `feat/p3-`:
+- Tuần 1: `feat/p3-jsts-data-baseline`, `feat/p3-mock-ai-service-openapi`
+- Tuần 2: `feat/p3-jsts-finetune-report`, `feat/p3-prompts-and-sandbox`, `feat/p3-openapi-v1`
+- Tuần 3: `feat/p3-ondemand-endpoints-llm`
+- Tuần 4: `feat/p3-system-testing-report`
 
 ```bash
 git checkout main && git pull origin main
-git checkout -b p3/mock-ai-service-openapi
+git checkout -b feat/p3-mock-ai-service-openapi
 ```
 
 ---

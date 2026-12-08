@@ -1,4 +1,38 @@
-# === Python & Virtual Environments ===
+# === Data & Heavy Model Artifacts (TUYỆT ĐỐI KHÔNG COMMIT) ===
+*.parquet
+*.db
+*.sqlite
+*.sqlite3
+*.zip
+*.tar.gz
+*.tar
+*.gz
+*.7z
+*.sql
+*.csv
+*.pt
+*.pth
+*.bin
+*.ckpt
+*.safetensors
+*.onnx
+*.joblib
+*.pkl
+*.h5
+
+checkpoints/
+outputs/
+wandb/
+runs/
+mlruns/
+lightning_logs/
+
+data/raw/*
+!data/raw/.gitkeep
+data/processed/*
+!data/processed/.gitkeep
+
+# === Environments, Dependencies & Build Outputs ===
 .venv/
 venv/
 ENV/
@@ -9,46 +43,8 @@ __pycache__/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
-
-# === Jupyter Notebooks ===
 .ipynb_checkpoints/
 
-# === Data & Checkpoints (KHÔNG đưa dữ liệu lớn / model lên Git) ===
-data/raw/*
-!data/raw/.gitkeep
-data/processed/*
-!data/processed/.gitkeep
-checkpoints/*
-!checkpoints/.gitkeep
-
-*.parquet
-*.csv
-*.sql
-*.gz
-*.sqlite
-*.sqlite3
-*.db
-*.pt
-*.pth
-*.bin
-*.ckpt
-*.safetensors
-*.onnx
-*.joblib
-*.pkl
-*.h5
-*.zip
-*.tar
-*.tar.gz
-*.7z
-
-# Experiment logs (HuggingFace / TensorBoard / W&B)
-runs/
-wandb/
-mlruns/
-lightning_logs/
-
-# === Node.js & VS Code Plugin (Người 1, 3) ===
 node_modules/
 out/
 dist/
@@ -59,7 +55,6 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
-# === Java / Maven / Gradle (Người 2 chạy thử project mẫu) ===
 target/
 .gradle/
 build/
@@ -67,12 +62,10 @@ build/
 *.jar
 *.war
 
-# === Secrets & Environment Variables ===
+# === Secrets & OS Files ===
 .env
 .env.*
 !.env.example
-
-# === OS & IDE ===
 .DS_Store
 Thumbs.db
 .idea/
