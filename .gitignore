@@ -22,6 +22,9 @@ checkpoints/*
 !checkpoints/.gitkeep
 
 *.parquet
+*.csv
+*.sql
+*.gz
 *.sqlite
 *.sqlite3
 *.db

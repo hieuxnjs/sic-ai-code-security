@@ -8,15 +8,16 @@
 
 ---
 
-## 1. Chuẩn file CVEfixes rút gọn (Người 4 → Người 1, 2, 3)
+## 1. Chuẩn bộ file CVEfixes rút gọn (Người 4 – Hiếu → Bằng, Mạnh, Bảo)
 
-- **Nơi lưu:** Lưu ngoài Git (Google Drive hoặc Kaggle Dataset), cập nhật link tải và giấy phép vào `data/README.md`. Khi tải về máy đặt tại `data/raw/`.
-- **Định dạng file:** `.parquet` (khuyên dùng để tránh vỡ dòng do mã nguồn có nhiều ký tự xuống dòng). Nếu xuất `.csv` phải dùng UTF-8 và `quoting=QUOTE_ALL`.
-- **Phạm vi lọc:** Chỉ giữ các bản ghi thuộc 3 ngôn ngữ **Python, Java, JavaScript/TypeScript**.
-- **Các trường thông tin cần có tối thiểu:**
-  - Thông tin lỗ hổng: `cve_id`, `cwe`
-  - Thông tin commit & dự án: `project`, `commit_hash`, `commit_date`
-  - Thông tin hàm: `language`, `filename`, `method_name`, `code`, `before_change` (hoặc cặp `code_before` / `code_after` để xác định hàm trước khi sửa = nhãn `1`, sau khi sửa = nhãn `0`)
+- **Code tái lập quy trình:** [`data/scripts/p4_cvefixes/cvefixes-extract-3-langs.ipynb`](../data/scripts/p4_cvefixes/cvefixes-extract-3-langs.ipynb) (trích xuất từ `CVEfixes v1.0.8`, đã lọc bỏ mẫu rỗng và mẫu quá dài `> 20.000` ký tự).
+- **Nơi lưu:** Lưu ngoài Git dưới dạng Kaggle Dataset (và Google Drive dự phòng); xem thống kê chi tiết và hướng dẫn đọc file tại [`data/README.md`](../data/README.md). Khi tải về máy đặt tại `data/raw/`.
+- **4 file `.parquet` đã xuất sẵn theo ngôn ngữ:**
+  - `cvefixes_python.parquet` (7,528 dòng — giao cho **Bằng**)
+  - `cvefixes_java.parquet` (8,362 dòng — giao cho **Mạnh**)
+  - `cvefixes_js_ts.parquet` (94,335 dòng — giao cho **Bảo**)
+  - `cvefixes_all_3langs.parquet` (110,225 dòng — bản gộp thô cho **Hiếu** đối chiếu)
+- **11 cột có trong file rút gọn:** `id`, `language`, `code`, `label` (`1` = `before_change`, `0` = sau khi sửa), `cwe`, `cve_id`, `project`, `commit_date`, `source`, `split` (đang để `""`), và cột phụ `commit_hash` (dùng để giữ cặp hàm trước/sau sửa nằm cùng một `split`, sau khi chia tập xong thì lược bỏ cột `commit_hash` để còn đúng 10 cột chuẩn ở mục 2.2).
 
 ---
 
