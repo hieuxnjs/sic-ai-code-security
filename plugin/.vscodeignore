@@ -1,0 +1,6 @@
+.vscode/**
+src/**
+mock-server/**
+tsconfig.json
+**/*.map
+node_modules/**

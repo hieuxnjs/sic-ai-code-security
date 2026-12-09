@@ -1,0 +1,48 @@
+{
+  "name": "sic-code-assistant",
+  "displayName": "SIC Code Assistant",
+  "description": "Phát hiện lỗi bảo mật, sinh unit test và gợi ý tối ưu mã nguồn (Samsung Innovation Campus).",
+  "version": "0.0.1",
+  "publisher": "sic-team",
+  "license": "UNLICENSED",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Linters",
+    "Testing"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "sic.scan",
+        "title": "SIC: Scan"
+      },
+      {
+        "command": "sic.clear",
+        "title": "SIC: Xóa cảnh báo"
+      }
+    ],
+    "configuration": {
+      "title": "SIC Code Assistant",
+      "properties": {
+        "sic.serviceUrl": {
+          "type": "string",
+          "default": "http://localhost:8000",
+          "description": "Địa chỉ AI Service (FastAPI), không có dấu / ở cuối."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "mock": "node mock-server/server.js"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/vscode": "^1.85.0",
+    "typescript": "^5.4.0"
+  }
+}
