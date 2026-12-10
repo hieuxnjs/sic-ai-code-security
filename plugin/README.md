@@ -19,18 +19,43 @@
 5. Địa chỉ AI Service đổi ở cài đặt `sic.serviceUrl` (mặc định `http://localhost:8000`).
 
 
-## Chạy thử bản hello world (Tuần 1)
+## Chạy thử plugin (Tuần 1–2)
 
 ```bat
 cd plugin
 npm install
 npm run compile
+npm run test:util
 npm run mock
 ```
 
-- `npm run mock` bật AI Service giả tại `http://localhost:8000` (chỉ có `GET /health`). Để cửa sổ này mở.
+- `npm run mock` bật AI Service **giả** tại `http://localhost:8000` (`/health`, `POST /scan`, `GET /scan/{id}`, `DELETE /scan/{id}`). Mock dùng vài luật regex để thử luồng, **không** dùng mô hình thật. Để cửa sổ này mở.
 - Mở thư mục `plugin/` bằng VS Code, nhấn `F5` để mở **Extension Development Host**.
-- Trong cửa sổ mới, mở một file bất kỳ, nhấn `Ctrl+Shift+P`, chạy **SIC: Scan**:
-  - Có AI Service: hiện thông báo "sẵn sàng" và dòng 1 của file bị gạch chân vàng.
-  - Không có AI Service: hiện thông báo lỗi dễ hiểu.
-- **SIC: Xóa cảnh báo** để xóa gạch chân. Đổi địa chỉ dịch vụ trong Settings: `sic.serviceUrl`.
+- Trong cửa sổ mới, mở thư mục `samples/python` (File → Open Folder), nhấn `Ctrl+Shift+P`:
+  - **SIC: Kiểm tra kết nối AI Service**: gọi `GET /health`.
+  - **SIC: Scan Workspace**: duyệt workspace, gửi từng lô file tới `/scan`, hiện tiến độ (có nút Hủy) và gạch chân các dòng đáng ngờ ở nhiều file. Xem danh sách ở tab Problems (`Ctrl+Shift+M`).
+  - **SIC: Xóa cảnh báo**: xóa toàn bộ gạch chân.
+
+### Cấu hình (Settings, tìm "SIC")
+
+| Cài đặt | Mặc định | Ý nghĩa |
+|---|---|---|
+| `sic.serviceUrl` | `http://localhost:8000` | Địa chỉ AI Service |
+| `sic.scan.include` | `**/*.py` | File cần quét (ví dụ thêm `**/*.{py,java,js,ts}`) |
+| `sic.scan.exclude` | `**/{node_modules,venv,.venv,env,target,.git,__pycache__,dist,build,out,.tox}/**` | Thư mục bỏ qua |
+| `sic.scan.maxFiles` / `maxFileKB` | 500 / 200 | Giới hạn số file, dung lượng mỗi file |
+| `sic.scan.batchSize` | 20 | Số file mỗi lô gửi tới `/scan` |
+| `sic.scan.minScore` | 0.5 | Chỉ hiện phát hiện có điểm từ ngưỡng này |
+| `sic.scan.timeoutSeconds` | 300 | Thời gian chờ tối đa mỗi lô |
+
+Mức hiển thị theo điểm: ≥ 0.8 là Error, ≥ 0.5 là Warning, còn lại là Information.
+
+### Hợp đồng API đang giả định
+
+Chưa có `docs/openapi/openapi.yaml`, nên plugin dùng tạm các trường trong `docs/01_tong_quan_he_thong.md`:
+
+- `POST /scan` nhận `{"files": [{"path", "language", "content"}]}` và trả `{"scan_id"}`.
+- `GET /scan/{id}` trả `{"status": "running|done|cancelled|failed", "progress": {"done", "total"}, "findings": [...]}`.
+- Mỗi `finding`: `file`, `function`, `start_line`, `end_line`, `cwe`, `score`, `source`, `suspicious_lines`, `message`.
+
+Mọi phụ thuộc vào hợp đồng này nằm trong `src/api.ts`; khi OpenAPI v1.0 chốt, chỉ cần chỉnh file đó (và mock nếu cần).

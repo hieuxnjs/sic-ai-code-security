@@ -1,77 +1,77 @@
 import * as vscode from "vscode";
-
-// Dòng cố định bị gạch chân trong bản hello world (đánh số từ 0 => dòng 1 của file).
-const DEMO_LINE = 0;
+import { health, serviceUrl } from "./api";
+import { scanWorkspace } from "./scanner";
 
 let diagnostics: vscode.DiagnosticCollection;
+let scanning = false;
 
-interface HealthResponse {
-  status?: string;
-  [key: string]: unknown;
-}
-
-function getServiceUrl(): string {
-  const url = vscode.workspace
-    .getConfiguration("sic")
-    .get<string>("serviceUrl", "http://localhost:8000");
-  return url.replace(/\/+$/, "");
-}
-
-async function checkHealth(baseUrl: string): Promise<HealthResponse> {
-  const res = await fetch(`${baseUrl}/health`, {
-    signal: AbortSignal.timeout(5000),
-  });
-  if (!res.ok) {
-    throw new Error(`HTTP ${res.status}`);
-  }
-  return (await res.json()) as HealthResponse;
-}
-
-function markDemoLine(editor: vscode.TextEditor): void {
-  const doc = editor.document;
-  if (doc.lineCount === 0) {
-    return;
-  }
-  const line = doc.lineAt(Math.min(DEMO_LINE, doc.lineCount - 1));
-  const diagnostic = new vscode.Diagnostic(
-    line.range,
-    "SIC hello world: dòng này được đánh dấu cố định để thử Diagnostics.",
-    vscode.DiagnosticSeverity.Warning
-  );
-  diagnostic.source = "SIC";
-  diagnostic.code = "SIC-DEMO";
-  diagnostics.set(doc.uri, [diagnostic]);
-}
-
-async function scanCommand(): Promise<void> {
-  const baseUrl = getServiceUrl();
+async function checkConnection(): Promise<boolean> {
+  const baseUrl = serviceUrl();
   try {
-    const health = await checkHealth(baseUrl);
+    const h = await health();
     vscode.window.showInformationMessage(
-      `SIC: AI Service sẵn sàng (${baseUrl}) — status: ${health.status ?? "không rõ"}`
+      `SIC: AI Service sẵn sàng (${baseUrl}) — status: ${h.status ?? "không rõ"}`
     );
+    return true;
   } catch (err) {
     const reason = err instanceof Error ? err.message : String(err);
     vscode.window.showErrorMessage(
       `SIC: không kết nối được AI Service tại ${baseUrl} (${reason}). ` +
-        "Hãy bật AI Service (hoặc `npm run mock`) rồi thử lại."
+        "Hãy bật AI Service (hoặc `npm run mock` trong thư mục plugin) rồi thử lại."
     );
+    return false;
+  }
+}
+
+async function scanCommand(): Promise<void> {
+  if (!vscode.workspace.workspaceFolders) {
+    vscode.window.showWarningMessage("SIC: hãy mở một thư mục (workspace) trước khi quét.");
+    return;
+  }
+  if (scanning) {
+    vscode.window.showInformationMessage("SIC: đang có một lần quét chạy, vui lòng đợi hoặc bấm Hủy.");
+    return;
+  }
+  if (!(await checkConnection())) {
     return;
   }
 
-  const editor = vscode.window.activeTextEditor;
-  if (!editor) {
-    vscode.window.showWarningMessage("SIC: hãy mở một file để thấy dòng bị gạch chân.");
-    return;
+  scanning = true;
+  try {
+    const outcome = await vscode.window.withProgress(
+      {
+        location: vscode.ProgressLocation.Notification,
+        title: "SIC: đang quét workspace",
+        cancellable: true,
+      },
+      (progress, token) => scanWorkspace(diagnostics, progress, token)
+    );
+
+    if (outcome.scannedFiles === 0 && !outcome.cancelled) {
+      vscode.window.showInformationMessage(
+        "SIC: không tìm thấy file nào để quét (kiểm tra sic.scan.include / sic.scan.exclude)."
+      );
+      return;
+    }
+    const skipped = outcome.skippedFiles > 0 ? `, bỏ qua ${outcome.skippedFiles} file` : "";
+    const head = outcome.cancelled ? "SIC: đã hủy quét" : "SIC: quét xong";
+    vscode.window.showInformationMessage(
+      `${head} — ${outcome.scannedFiles} file${skipped}, ${outcome.findings} phát hiện. Xem tab Problems (Ctrl+Shift+M).`
+    );
+  } catch (err) {
+    const reason = err instanceof Error ? err.message : String(err);
+    vscode.window.showErrorMessage(`SIC: quét thất bại — ${reason}`);
+  } finally {
+    scanning = false;
   }
-  markDemoLine(editor);
 }
 
 export function activate(context: vscode.ExtensionContext): void {
   diagnostics = vscode.languages.createDiagnosticCollection("sic");
   context.subscriptions.push(
     diagnostics,
-    vscode.commands.registerCommand("sic.scan", scanCommand),
+    vscode.commands.registerCommand("sic.scanWorkspace", scanCommand),
+    vscode.commands.registerCommand("sic.checkConnection", () => void checkConnection()),
     vscode.commands.registerCommand("sic.clear", () => diagnostics.clear())
   );
 }
