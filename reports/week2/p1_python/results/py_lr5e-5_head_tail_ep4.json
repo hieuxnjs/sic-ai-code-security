@@ -1,0 +1,127 @@
+{
+  "model_name": "microsoft/unixcoder-base",
+  "best_model_dir": "/kaggle/working/checkpoints/py_lr5e-5_head_tail_ep4/best_model",
+  "data_path": "/kaggle/input/datasets/bangxinchao05/sic-python-parquet/python.parquet",
+  "language_filter": "python",
+  "config": {
+    "max_length": 512,
+    "long_code_strategy": "head_tail",
+    "batch_size": 8,
+    "grad_accum": 2,
+    "lr": 5e-05,
+    "epochs": 4,
+    "seed": 42,
+    "max_samples": null,
+    "fp16": true,
+    "class_weights": {
+      "0": 0.7916,
+      "1": 1.3573
+    }
+  },
+  "tokenization_stats": {
+    "train": {
+      "total_functions": 5022,
+      "max_length": 512,
+      "long_code_strategy": "head_tail",
+      "num_exceeding_max_length": 792,
+      "pct_exceeding_max_length": 15.77,
+      "median_raw_tokens": 187.0,
+      "p95_raw_tokens": 1094.8999999999996,
+      "max_raw_tokens": 4589
+    },
+    "val": {
+      "total_functions": 1076,
+      "max_length": 512,
+      "long_code_strategy": "head_tail",
+      "num_exceeding_max_length": 217,
+      "pct_exceeding_max_length": 20.17,
+      "median_raw_tokens": 188.5,
+      "p95_raw_tokens": 1113.25,
+      "max_raw_tokens": 4273
+    }
+  },
+  "threshold_selection": {
+    "threshold": 0.5,
+    "val_precision": 0.3892,
+    "val_recall": 0.7569,
+    "val_f1": 0.5141,
+    "min_recall_target": 0.75,
+    "met_min_recall": true
+  },
+  "val_metrics": {
+    "overall": {
+      "num_samples": 1076,
+      "num_positive": 325,
+      "num_negative": 751,
+      "threshold": 0.5,
+      "precision": 0.3892,
+      "recall": 0.7569,
+      "f1": 0.5141,
+      "roc_auc": 0.6542,
+      "pr_auc": 0.4132,
+      "confusion_matrix": {
+        "tn": 365,
+        "fp": 386,
+        "fn": 79,
+        "tp": 246
+      }
+    },
+    "per_language": {
+      "python": {
+        "num_samples": 1076,
+        "num_positive": 325,
+        "num_negative": 751,
+        "threshold": 0.5,
+        "precision": 0.3892,
+        "recall": 0.7569,
+        "f1": 0.5141,
+        "roc_auc": 0.6542,
+        "pr_auc": 0.4132,
+        "confusion_matrix": {
+          "tn": 365,
+          "fp": 386,
+          "fn": 79,
+          "tp": 246
+        }
+      }
+    }
+  },
+  "test_metrics": {
+    "overall": {
+      "num_samples": 1076,
+      "num_positive": 414,
+      "num_negative": 662,
+      "threshold": 0.5,
+      "precision": 0.4483,
+      "recall": 0.7222,
+      "f1": 0.5532,
+      "roc_auc": 0.6231,
+      "pr_auc": 0.4756,
+      "confusion_matrix": {
+        "tn": 294,
+        "fp": 368,
+        "fn": 115,
+        "tp": 299
+      }
+    },
+    "per_language": {
+      "python": {
+        "num_samples": 1076,
+        "num_positive": 414,
+        "num_negative": 662,
+        "threshold": 0.5,
+        "precision": 0.4483,
+        "recall": 0.7222,
+        "f1": 0.5532,
+        "roc_auc": 0.6231,
+        "pr_auc": 0.4756,
+        "confusion_matrix": {
+          "tn": 294,
+          "fp": 368,
+          "fn": 115,
+          "tp": 299
+        }
+      }
+    }
+  }
+}
