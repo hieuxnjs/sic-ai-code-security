@@ -47,7 +47,7 @@ async function scanCommand(): Promise<void> {
       (progress, token) => scanWorkspace(diagnostics, progress, token)
     );
 
-    if (outcome.scannedFiles === 0) {
+    if (outcome.scannedFiles === 0 && !outcome.cancelled) {
       vscode.window.showInformationMessage(
         "SIC: không tìm thấy file nào để quét (kiểm tra sic.scan.include / sic.scan.exclude)."
       );

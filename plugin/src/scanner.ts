@@ -191,7 +191,8 @@ export async function scanWorkspace(
     if (last?.findings) {
       done.push(...last.findings);
     }
-    outcome.scannedFiles += batch.length;
+    // Nếu hủy giữa chừng thì chỉ tính số file server đã xử lý xong trong lô này
+    outcome.scannedFiles += outcome.cancelled ? (last?.progress?.done ?? 0) : batch.length;
     if (outcome.cancelled) {
       break;
     }
