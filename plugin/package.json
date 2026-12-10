@@ -2,7 +2,7 @@
   "name": "sic-code-assistant",
   "displayName": "SIC Code Assistant",
   "description": "Phát hiện lỗi bảo mật, sinh unit test và gợi ý tối ưu mã nguồn (Samsung Innovation Campus).",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "publisher": "sic-team",
   "license": "UNLICENSED",
   "engines": {
@@ -15,14 +15,9 @@
   "main": "./out/extension.js",
   "contributes": {
     "commands": [
-      {
-        "command": "sic.scan",
-        "title": "SIC: Scan"
-      },
-      {
-        "command": "sic.clear",
-        "title": "SIC: Xóa cảnh báo"
-      }
+      { "command": "sic.scanWorkspace", "title": "SIC: Scan Workspace" },
+      { "command": "sic.checkConnection", "title": "SIC: Kiểm tra kết nối AI Service" },
+      { "command": "sic.clear", "title": "SIC: Xóa cảnh báo" }
     ],
     "configuration": {
       "title": "SIC Code Assistant",
@@ -31,6 +26,41 @@
           "type": "string",
           "default": "http://localhost:8000",
           "description": "Địa chỉ AI Service (FastAPI), không có dấu / ở cuối."
+        },
+        "sic.scan.include": {
+          "type": "string",
+          "default": "**/*.py",
+          "description": "Mẫu glob các file cần quét. Ví dụ thêm Java/JS: **/*.{py,java,js,ts}"
+        },
+        "sic.scan.exclude": {
+          "type": "string",
+          "default": "**/{node_modules,venv,.venv,env,target,.git,__pycache__,dist,build,out,.tox}/**",
+          "description": "Mẫu glob các thư mục/file bị bỏ qua."
+        },
+        "sic.scan.maxFiles": {
+          "type": "number",
+          "default": 500,
+          "description": "Số file tối đa mỗi lần quét."
+        },
+        "sic.scan.maxFileKB": {
+          "type": "number",
+          "default": 200,
+          "description": "Bỏ qua file lớn hơn số KB này."
+        },
+        "sic.scan.batchSize": {
+          "type": "number",
+          "default": 20,
+          "description": "Số file gửi trong mỗi lô tới /scan."
+        },
+        "sic.scan.minScore": {
+          "type": "number",
+          "default": 0.5,
+          "description": "Chỉ hiển thị phát hiện có điểm từ ngưỡng này trở lên (0–1)."
+        },
+        "sic.scan.timeoutSeconds": {
+          "type": "number",
+          "default": 300,
+          "description": "Thời gian chờ tối đa cho mỗi lô."
         }
       }
     }
@@ -38,7 +68,8 @@
   "scripts": {
     "compile": "tsc -p ./",
     "watch": "tsc -watch -p ./",
-    "mock": "node mock-server/server.js"
+    "mock": "node mock-server/server.js",
+    "test:util": "node out/util.test.js"
   },
   "devDependencies": {
     "@types/node": "^20.0.0",
