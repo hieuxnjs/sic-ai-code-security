@@ -1,26 +1,57 @@
 # Thư mục `ai-service/` — Backend FastAPI điều phối AI & Sandbox
 
-Nhiều thành viên cùng làm việc trong `ai-service/`, vì vậy **mỗi người làm đúng thư mục con được phân công** để không đụng độ (merge conflict):
-
 ```
 ai-service/
-├── .env.example          # Mẫu biến môi trường (copy thành .env khi chạy local, KHÔNG commit .env)
+├── .env.example          # Mẫu biến môi trường (copy thành .env, KHÔNG commit .env)
+├── requirements.txt      # Thư viện chạy service; requirements-dev.txt thêm pytest
+├── Dockerfile            # Image CPU (docker-compose.yml ở thư mục gốc repo)
+├── rules/                # Bộ luật Semgrep chạy offline (python.yaml, java.yaml, javascript.yaml)
 ├── app/
-│   ├── main.py           # Khởi tạo FastAPI, nạp model 1 lần khi startup (Bảo dựng khung, Hiếu gắn model/Docker)
-│   ├── routers/          # Định nghĩa HTTP endpoints theo docs/openapi/
-│   │   ├── health.py     # GET /health (Bảo tuần 1 -> Hiếu bổ sung trạng thái model tuần 3)
-│   │   ├── scan.py       # POST /scan, GET /scan/{id}, DELETE /scan/{id} (Bảo mock tuần 1 -> Mạnh làm thật tuần 2-3)
-│   │   └── assist.py     # POST /explain, /tests, /performance (Bảo tuần 3)
-│   ├── parser/           # [Người 2 - Mạnh] tree-sitter tách hàm (extract_functions) & dựng gói ngữ cảnh
-│   ├── scanner/          # [Người 2 - Mạnh] Semgrep wrapper, cache theo mã băm hàm, logic ensemble
-│   ├── model/            # [Người 4 - Hiếu] predict(code, language), XAI explain_lines(), tối ưu CPU/ONNX
-│   ├── llm/              # [Người 3 - Bảo] LLM client, prompt templates, bộ lọc chuỗi bí mật
-│   └── sandbox/          # [Người 3 - Bảo] Docker sandbox chạy kiểm chứng unit test (--network none, giới hạn RAM/CPU)
-└── tests/                # Unit test cho từng module (đặt tên test_<module>.py theo người phụ trách)
+│   ├── main.py           # Khởi tạo FastAPI, nạp mô hình nền khi startup
+│   ├── config.py         # Đọc cấu hình từ biến môi trường / .env
+│   ├── schemas.py        # Kiểu request/response = nguồn sinh docs/openapi/openapi.yaml
+│   ├── routers/
+│   │   ├── health.py     # GET /health
+│   │   ├── scan.py       # POST /scan, GET /scan/{id}, DELETE /scan/{id}, POST /parse (debug)
+│   │   └── assist.py     # POST /explain, /tests, /performance (hiện trả 503 — Người 3 làm tuần 3)
+│   ├── parser/functions.py      # [Người 2] extract_functions(source, language) bằng tree-sitter
+│   ├── scanner/semgrep_runner.py# [Người 2] chạy Semgrep CLI trên lô file
+│   ├── scanner/ensemble.py      # [Người 2] gộp Semgrep + mô hình, quy đổi điểm theo ngưỡng
+│   ├── scanner/jobs.py          # [Người 2] job nền 2 đợt, tiến độ, hủy, cache theo mã băm hàm
+│   ├── model/predictor.py       # [Người 4] predict(code, language) bọc checkpoint UniXcoder (CPU)
+│   ├── llm/              # [Người 3] LLM client, prompt, lọc chuỗi bí mật (chưa có)
+│   └── sandbox/          # [Người 3] Docker sandbox chạy unit test (chưa có)
+└── tests/                # pytest: test_parser.py, test_api.py
 ```
 
-## Chạy thử local (tham khảo)
+## Chạy local (Linux / macOS / WSL)
+
 ```bash
-cp ai-service/.env.example ai-service/.env
+python -m venv .venv && source .venv/bin/activate
+pip install -r ai-service/requirements-dev.txt
+cp ai-service/.env.example ai-service/.env        # sửa nếu cần
 uvicorn app.main:app --reload --app-dir ai-service
+# Mở http://localhost:8000/docs để thử API; http://localhost:8000/health để kiểm tra
+pytest -q ai-service/tests
 ```
+
+> Semgrep không chạy trên Windows thuần. Trên Windows hãy dùng WSL hoặc Docker (bên dưới).
+
+## Chạy bằng Docker
+
+```bash
+# Đặt checkpoint (thư mục best_model từ Kaggle) vào checkpoints/unixcoder_best/
+docker compose up --build
+```
+
+## Mô hình
+
+- Copy thư mục `best_model` do `ml/train.py` lưu (có `config.json`, trọng số, tokenizer) vào
+  `checkpoints/unixcoder_best/` (chung) hoặc `checkpoints/unixcoder_best/<language>/` (riêng từng ngôn ngữ).
+- Ngưỡng `MODEL_THRESHOLD_DEFAULT` lấy từ nhật ký thí nghiệm (Python seed 42: 0.46).
+- Không có checkpoint thì service vẫn chạy, chỉ dùng Semgrep (`/health` báo `model_loaded: false`).
+
+## Hợp đồng API
+
+`docs/openapi/openapi.yaml` được sinh từ code: `python tools/export_openapi.py`. Sửa `app/schemas.py`
+rồi sinh lại, không sửa tay file YAML. Sau khi đóng băng v1.0 chỉ thêm trường tùy chọn.
