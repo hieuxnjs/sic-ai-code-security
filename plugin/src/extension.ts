@@ -1,4 +1,5 @@
 import * as vscode from "vscode";
+import { registerActions, rememberFindings } from "./actions";
 import { describeError, health, serviceUrl } from "./api";
 import { scanWorkspace } from "./scanner";
 import { FindingsTreeProvider, registerFindingsView } from "./treeView";
@@ -43,7 +44,10 @@ async function scanCommand(): Promise<void> {
         cancellable: true,
       },
       (progress, token) =>
-        scanWorkspace(diagnostics, progress, token, (findings) => tree?.setFindings(findings))
+        scanWorkspace(diagnostics, progress, token, (findings) => {
+          tree?.setFindings(findings);
+          rememberFindings(findings);
+        })
     );
 
     if (outcome.scannedFiles === 0 && !outcome.cancelled) {
@@ -67,6 +71,7 @@ async function scanCommand(): Promise<void> {
 export function activate(context: vscode.ExtensionContext): void {
   diagnostics = vscode.languages.createDiagnosticCollection("sic");
   tree = registerFindingsView(context);
+  registerActions(context);
   context.subscriptions.push(
     diagnostics,
     vscode.commands.registerCommand("sic.scanWorkspace", scanCommand),
@@ -74,6 +79,7 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("sic.clear", () => {
       diagnostics.clear();
       tree?.setFindings([]);
+      rememberFindings([]);
     })
   );
 }

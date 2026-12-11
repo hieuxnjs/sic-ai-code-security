@@ -19,7 +19,10 @@
       { "command": "sic.checkConnection", "title": "SIC: Kiểm tra kết nối AI Service" },
       { "command": "sic.clear", "title": "SIC: Xóa cảnh báo", "icon": "$(clear-all)" },
       { "command": "sic.tree.toggleGroup", "title": "SIC: Đổi cách gom nhóm (theo file / theo mức rủi ro)", "icon": "$(list-tree)" },
-      { "command": "sic.revealFinding", "title": "SIC: Mở tới dòng đáng ngờ" }
+      { "command": "sic.revealFinding", "title": "SIC: Mở tới dòng đáng ngờ" },
+      { "command": "sic.explainFunction", "title": "SIC: Giải thích hàm / lỗi này" },
+      { "command": "sic.generateTests", "title": "SIC: Sinh unit test cho hàm này" },
+      { "command": "sic.suggestPerformance", "title": "SIC: Gợi ý tối ưu hàm này" }
     ],
     "viewsContainers": {
       "activitybar": [
@@ -37,8 +40,16 @@
         { "command": "sic.tree.toggleGroup", "when": "view == sicFindings", "group": "navigation@2" },
         { "command": "sic.clear", "when": "view == sicFindings", "group": "navigation@3" }
       ],
+      "editor/context": [
+        { "command": "sic.explainFunction", "when": "editorLangId == python", "group": "sic@1" },
+        { "command": "sic.generateTests", "when": "editorLangId == python", "group": "sic@2" },
+        { "command": "sic.suggestPerformance", "when": "editorLangId == python", "group": "sic@3" }
+      ],
       "commandPalette": [
-        { "command": "sic.revealFinding", "when": "false" }
+        { "command": "sic.revealFinding", "when": "false" },
+        { "command": "sic.explainFunction", "when": "editorLangId == python" },
+        { "command": "sic.generateTests", "when": "editorLangId == python" },
+        { "command": "sic.suggestPerformance", "when": "editorLangId == python" }
       ]
     },
     "configuration": {
@@ -89,6 +100,11 @@
           "type": "number",
           "default": 300,
           "description": "Thời gian chờ tối đa cho mỗi lô."
+        },
+        "sic.llm.confirmBeforeSend": {
+          "type": "boolean",
+          "default": true,
+          "description": "Hỏi xác nhận trước khi gửi mã của một hàm tới AI Service để giải thích, sinh test hoặc gợi ý tối ưu."
         }
       }
     }

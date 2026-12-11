@@ -1,5 +1,7 @@
 import * as assert from "assert";
-import type { Finding } from "./api";
+import type { ExplainResult, Finding, TestsResult } from "./api";
+import { findFunctionAt, listFunctions } from "./functions";
+import { escapeHtml, pageHtml, renderExplain, renderTests } from "./render";
 import { buildTree, countByLevel, filterAndSort, sourceLabel } from "./treeModel";
 import { chunk, languageForPath, levelForScore, normalizePath } from "./util";
 
@@ -70,5 +72,78 @@ assert.strictEqual(sourceLabel("model+semgrep"), "Cả hai");
 assert.strictEqual(sourceLabel("semgrep"), "Semgrep");
 assert.strictEqual(sourceLabel("model"), "Mô hình");
 assert.strictEqual(sourceLabel(undefined), "");
+
+// ---- functions: tìm hàm Python chứa một dòng ----
+const py = [
+  "import os", // 1
+  "", // 2
+  "@decorator", // 3
+  "def get_user(name):", // 4
+  '    cur.execute(f"SELECT {name}")', // 5
+  "    return cur.fetchall()", // 6
+  "", // 7
+  "class A:", // 8
+  "    def m(", // 9
+  "        self,", // 10
+  "        x,", // 11
+  "    ) -> int:", // 12
+  "        return x", // 13
+  "", // 14
+  "    def n(self): return 1", // 15
+  "", // 16
+  "def last():", // 17
+  "    pass", // 18
+].join("\n");
+
+const fns = listFunctions(py);
+assert.deepStrictEqual(
+  fns.map((f) => [f.name, f.startLine, f.endLine]),
+  [
+    ["get_user", 3, 6], // gồm cả dòng decorator
+    ["m", 9, 13], // chữ ký nhiều dòng
+    ["n", 15, 15], // hàm một dòng
+    ["last", 17, 18], // hàm ở cuối file
+  ]
+);
+assert.ok(fns[0].code.startsWith("@decorator"));
+assert.strictEqual(findFunctionAt(py, 4)?.name, "get_user"); // dòng 5
+assert.strictEqual(findFunctionAt(py, 2)?.name, "get_user"); // dòng decorator
+assert.strictEqual(findFunctionAt(py, 11)?.name, "m"); // dòng 12, phần cuối chữ ký
+assert.strictEqual(findFunctionAt(py, 14)?.name, "n");
+assert.strictEqual(findFunctionAt(py, 13), undefined); // dòng trống giữa các hàm
+assert.strictEqual(findFunctionAt(py, 0), undefined); // ngoài mọi hàm
+
+const nested = "def outer():\n    def inner():\n        return 1\n    return inner\n";
+assert.strictEqual(findFunctionAt(nested, 2)?.name, "inner"); // chọn hàm lồng trong cùng
+assert.strictEqual(findFunctionAt(nested, 3)?.name, "outer");
+assert.strictEqual(listFunctions("async def a(): pass\n")[0].name, "a");
+assert.deepStrictEqual(listFunctions(""), []);
+
+// ---- render: escape và CSP ----
+assert.strictEqual(escapeHtml(`<a href="x">&'`), "&lt;a href=&quot;x&quot;&gt;&amp;&#39;");
+assert.ok(pageHtml("t", "").includes("Content-Security-Policy"));
+
+const ex: ExplainResult = {
+  function: "f",
+  cwe: "CWE-89",
+  risk: "high",
+  explanation: "<script>alert(1)</script>",
+  fix_example: null,
+};
+const exHtml = renderExplain(ex);
+assert.ok(!exHtml.includes("<script>"));
+assert.ok(exHtml.includes("&lt;script&gt;"));
+assert.ok(exHtml.includes("Cao"));
+
+const tr: TestsResult = {
+  function: "f",
+  assumptions: { inputs: [{ name: "x", type: "str" }], mocks: [], notes: "ghi chú" },
+  test_code: "assert 1 < 2",
+  run_result: { total: 2, passed: 1, failed: 1, duration_ms: 5, output: "1 failed" },
+};
+const trHtml = renderTests(tr);
+assert.ok(trHtml.includes("1/2 đạt"));
+assert.ok(trHtml.includes("assert 1 &lt; 2"));
+assert.ok(trHtml.includes("badge fail"));
 
 console.log("util tests OK");
