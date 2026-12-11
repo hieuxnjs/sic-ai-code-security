@@ -1,0 +1,506 @@
+openapi: 3.1.0
+info:
+  title: SIC Code Assistant — AI Service
+  description: 'API giữa plugin VS Code và AI Service: quét bảo mật (tree-sitter +
+    Semgrep + UniXcoder) và các lệnh theo yêu cầu (LLM).'
+  version: 1.0.0-draft
+paths:
+  /health:
+    get:
+      tags:
+      - health
+      summary: Trạng thái dịch vụ, mô hình, Semgrep, LLM
+      operationId: health_health_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+  /scan:
+    post:
+      tags:
+      - scan
+      summary: Bắt đầu quét một lô file (chạy nền)
+      operationId: start_scan_scan_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScanRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScanStarted'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /scan/{scan_id}:
+    get:
+      tags:
+      - scan
+      summary: Tiến độ và kết quả (từng phần) của job quét
+      operationId: get_scan_scan__scan_id__get
+      parameters:
+      - name: scan_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Scan Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScanStatus'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    delete:
+      tags:
+      - scan
+      summary: Hủy job quét
+      operationId: cancel_scan_scan__scan_id__delete
+      parameters:
+      - name: scan_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Scan Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScanStatus'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /parse:
+    post:
+      tags:
+      - scan
+      summary: (Debug) Tách hàm bằng tree-sitter
+      operationId: parse_parse_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ParseRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/FunctionInfoOut'
+                type: array
+                title: Response Parse Parse Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /explain:
+    post:
+      tags:
+      - assist
+      summary: Giải thích lỗi và gợi ý sửa (LLM) — chưa triển khai
+      operationId: explain_explain_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LlmRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Explain Explain Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /tests:
+    post:
+      tags:
+      - assist
+      summary: Sinh và chạy unit test trong sandbox — chưa triển khai
+      operationId: tests_tests_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LlmRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Tests Tests Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /performance:
+    post:
+      tags:
+      - assist
+      summary: Gợi ý tối ưu hiệu năng — chưa triển khai
+      operationId: performance_performance_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LlmRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Performance Performance Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+components:
+  schemas:
+    Finding:
+      properties:
+        file:
+          type: string
+          title: File
+        function:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Function
+        start_line:
+          type: integer
+          title: Start Line
+          description: Đánh số từ 1
+        end_line:
+          type: integer
+          title: End Line
+        cwe:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Cwe
+        score:
+          type: number
+          maximum: 1.0
+          minimum: 0.0
+          title: Score
+          description: 0–1; 0.5 tương ứng ngưỡng mô hình đã chọn trên val
+        source:
+          type: string
+          enum:
+          - semgrep
+          - model
+          - model+semgrep
+          title: Source
+        suspicious_lines:
+          items:
+            type: integer
+          type: array
+          title: Suspicious Lines
+          description: Đánh số từ 1
+        message:
+          type: string
+          title: Message
+          default: ''
+        model_probability:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Model Probability
+          description: Xác suất thô của mô hình (nếu có)
+      type: object
+      required:
+      - file
+      - start_line
+      - end_line
+      - score
+      - source
+      title: Finding
+    FunctionInfoOut:
+      properties:
+        name:
+          type: string
+          title: Name
+        start_line:
+          type: integer
+          title: Start Line
+        end_line:
+          type: integer
+          title: End Line
+        hash:
+          type: string
+          title: Hash
+      type: object
+      required:
+      - name
+      - start_line
+      - end_line
+      - hash
+      title: FunctionInfoOut
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    HealthResponse:
+      properties:
+        status:
+          type: string
+          const: ok
+          title: Status
+          default: ok
+        version:
+          type: string
+          title: Version
+        model_loaded:
+          type: boolean
+          title: Model Loaded
+          description: Đã nạp được checkpoint mô hình (ít nhất cho Python)
+        model_path:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Model Path
+        model_error:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Model Error
+        semgrep_available:
+          type: boolean
+          title: Semgrep Available
+        llm_configured:
+          type: boolean
+          title: Llm Configured
+      type: object
+      required:
+      - version
+      - model_loaded
+      - semgrep_available
+      - llm_configured
+      title: HealthResponse
+    LlmRequest:
+      properties:
+        language:
+          type: string
+          title: Language
+        function_name:
+          type: string
+          title: Function Name
+        code:
+          type: string
+          title: Code
+        finding:
+          anyOf:
+          - $ref: '#/components/schemas/Finding'
+          - type: 'null'
+      type: object
+      required:
+      - language
+      - function_name
+      - code
+      title: LlmRequest
+    ParseRequest:
+      properties:
+        language:
+          type: string
+          title: Language
+        content:
+          type: string
+          title: Content
+        path:
+          type: string
+          title: Path
+          default: ''
+      type: object
+      required:
+      - language
+      - content
+      title: ParseRequest
+    Progress:
+      properties:
+        done:
+          type: integer
+          title: Done
+        total:
+          type: integer
+          title: Total
+      type: object
+      required:
+      - done
+      - total
+      title: Progress
+    ScanFile:
+      properties:
+        path:
+          type: string
+          title: Path
+          description: Đường dẫn tương đối so với workspace, dùng '/'
+          examples:
+          - src/app.py
+        language:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Language
+          description: python | java | javascript | typescript; bỏ trống thì đoán
+            theo đuôi file
+        content:
+          type: string
+          title: Content
+      type: object
+      required:
+      - path
+      - content
+      title: ScanFile
+    ScanRequest:
+      properties:
+        files:
+          items:
+            $ref: '#/components/schemas/ScanFile'
+          type: array
+          minItems: 1
+          title: Files
+      type: object
+      required:
+      - files
+      title: ScanRequest
+    ScanStarted:
+      properties:
+        scan_id:
+          type: string
+          title: Scan Id
+      type: object
+      required:
+      - scan_id
+      title: ScanStarted
+    ScanStatus:
+      properties:
+        scan_id:
+          type: string
+          title: Scan Id
+        status:
+          type: string
+          enum:
+          - queued
+          - running
+          - done
+          - cancelled
+          - failed
+          title: Status
+        phase:
+          type: string
+          enum:
+          - queued
+          - parsing
+          - semgrep
+          - model
+          - done
+          title: Phase
+        progress:
+          $ref: '#/components/schemas/Progress'
+        findings:
+          items:
+            $ref: '#/components/schemas/Finding'
+          type: array
+          title: Findings
+        model_used:
+          type: boolean
+          title: Model Used
+          default: false
+        warnings:
+          items:
+            type: string
+          type: array
+          title: Warnings
+        error:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Error
+      type: object
+      required:
+      - scan_id
+      - status
+      - phase
+      - progress
+      - findings
+      title: ScanStatus
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+        input:
+          title: Input
+        ctx:
+          type: object
+          title: Context
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError
