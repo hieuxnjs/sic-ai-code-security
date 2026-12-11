@@ -20,6 +20,9 @@ class HealthResponse(BaseModel):
     model_error: Optional[str] = None
     semgrep_available: bool
     llm_configured: bool
+    llm_provider: Optional[str] = None
+    sandbox_available: bool = False
+    sandbox_error: Optional[str] = None
 
 
 class ScanFile(BaseModel):
@@ -84,5 +87,68 @@ class ParseRequest(BaseModel):
 class LlmRequest(BaseModel):
     language: str
     function_name: str
-    code: str
+    code: str = Field(min_length=1, max_length=20000)
     finding: Optional[Finding] = None
+    rules: Optional[str] = Field(None, max_length=8000, description="Nội dung .assistant/rules.md (tùy chọn)")
+
+
+class TestInput(BaseModel):
+    name: str
+    type: str
+    example: Optional[object] = None
+
+
+class Assumptions(BaseModel):
+    purpose: str = ""
+    inputs: list[TestInput] = Field(default_factory=list)
+    mocks: list[str] = Field(default_factory=list)
+    rules: list[str] = Field(default_factory=list)
+    questions: list[str] = Field(default_factory=list)
+    secrets_redacted: list[str] = Field(default_factory=list)
+
+
+class TestsRequest(LlmRequest):
+    assumptions: Optional[Assumptions] = Field(
+        None, description="Giả định dev đã xác nhận/sửa (từ /tests/analyze). Bỏ trống thì service tự phân tích."
+    )
+
+
+class ExplainResult(BaseModel):
+    function: str
+    cwe: Optional[str] = None
+    risk: Literal["high", "medium", "low"]
+    explanation: str
+    fix_example: Optional[str] = None
+
+
+class TestAssumptionsOut(BaseModel):
+    inputs: list[TestInput]
+    mocks: list[str]
+    notes: Optional[str] = None
+
+
+class TestRunResult(BaseModel):
+    total: int
+    passed: int
+    failed: int
+    duration_ms: int
+    output: str
+    executed: bool = Field(description="False nếu test không được chạy (thiếu Docker, ngôn ngữ chưa hỗ trợ)")
+    timed_out: bool = False
+
+
+class TestsResult(BaseModel):
+    function: str
+    assumptions: TestAssumptionsOut
+    test_code: str
+    run_result: TestRunResult
+
+
+class PerformanceSuggestion(BaseModel):
+    title: str
+    detail: str
+
+
+class PerformanceResult(BaseModel):
+    function: str
+    suggestions: list[PerformanceSuggestion]
