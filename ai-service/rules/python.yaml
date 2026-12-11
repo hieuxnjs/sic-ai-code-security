@@ -1,0 +1,96 @@
+# Bộ luật Semgrep tối thiểu chạy OFFLINE cho Python (bổ sung gói registry p/python qua SEMGREP_CONFIG nếu có mạng).
+rules:
+  - id: sic.python.sql-injection-format
+    languages: [python]
+    severity: ERROR
+    message: Câu SQL được ghép từ chuỗi/biến (f-string, +, %, .format). Dùng tham số hóa (?, %s) thay vì nối chuỗi.
+    metadata: {cwe: "CWE-89"}
+    pattern-either:
+      - pattern: $CUR.execute(f"...", ...)
+      - pattern: $CUR.execute("..." + $X, ...)
+      - pattern: $CUR.execute("..." % $X, ...)
+      - pattern: $CUR.execute("...".format(...), ...)
+      - pattern: $CUR.executemany(f"...", ...)
+  - id: sic.python.os-command-injection
+    languages: [python]
+    severity: ERROR
+    message: Lệnh hệ điều hành được ghép từ dữ liệu đầu vào. Dùng subprocess.run([...]) với danh sách đối số, không dùng shell.
+    metadata: {cwe: "CWE-78"}
+    patterns:
+      - pattern-either:
+          - pattern: os.system($X)
+          - pattern: os.popen($X, ...)
+          - pattern: subprocess.$F(..., shell=True, ...)
+      - pattern-not: os.system("...")
+      - pattern-not: os.popen("...", ...)
+  - id: sic.python.insecure-deserialization
+    languages: [python]
+    severity: ERROR
+    message: Giải tuần tự hóa dữ liệu không tin cậy (pickle/marshal/yaml.load) có thể dẫn tới thực thi mã. Dùng json hoặc yaml.safe_load.
+    metadata: {cwe: "CWE-502"}
+    pattern-either:
+      - pattern: pickle.loads(...)
+      - pattern: pickle.load(...)
+      - pattern: cPickle.loads(...)
+      - pattern: marshal.loads(...)
+      - pattern: dill.loads(...)
+      - pattern: yaml.load($X)
+      - pattern: yaml.load($X, Loader=yaml.Loader)
+      - pattern: yaml.load($X, Loader=yaml.UnsafeLoader)
+  - id: sic.python.eval-exec
+    languages: [python]
+    severity: ERROR
+    message: eval/exec trên dữ liệu không tin cậy cho phép thực thi mã tùy ý. Dùng ast.literal_eval hoặc parser riêng.
+    metadata: {cwe: "CWE-95"}
+    patterns:
+      - pattern-either:
+          - pattern: eval($X)
+          - pattern: exec($X)
+      - pattern-not: eval("...")
+      - pattern-not: exec("...")
+  - id: sic.python.path-traversal-open
+    languages: [python]
+    severity: WARNING
+    message: Đường dẫn file được ghép từ dữ liệu đầu vào mà không kiểm tra. Chuẩn hóa bằng os.path.realpath và kiểm tra thư mục gốc.
+    metadata: {cwe: "CWE-22"}
+    patterns:
+      - pattern-either:
+          - pattern: open($A + $B, ...)
+          - pattern: open(f"...", ...)
+          - pattern: open(os.path.join(..., $B), ...)
+      - pattern-not-inside: |
+          if <... $P.startswith(...) ...>:
+              ...
+  - id: sic.python.weak-hash
+    languages: [python]
+    severity: WARNING
+    message: MD5/SHA1 không an toàn để băm mật khẩu hoặc ký dữ liệu. Dùng hashlib.pbkdf2_hmac, bcrypt hoặc argon2.
+    metadata: {cwe: "CWE-327"}
+    pattern-either:
+      - pattern: hashlib.md5(...)
+      - pattern: hashlib.sha1(...)
+  - id: sic.python.flask-debug
+    languages: [python]
+    severity: WARNING
+    message: Bật debug=True khi chạy Flask cho phép thực thi mã từ xa qua trình gỡ lỗi Werkzeug.
+    metadata: {cwe: "CWE-489"}
+    pattern: $APP.run(..., debug=True, ...)
+  - id: sic.python.requests-no-verify
+    languages: [python]
+    severity: WARNING
+    message: Tắt kiểm tra chứng chỉ TLS (verify=False) mở đường cho tấn công MITM.
+    metadata: {cwe: "CWE-295"}
+    pattern: requests.$M(..., verify=False, ...)
+  - id: sic.python.hardcoded-secret
+    languages: [python]
+    severity: WARNING
+    message: Có vẻ là khóa bí mật/mật khẩu viết cứng trong mã nguồn. Đọc từ biến môi trường hoặc kho bí mật.
+    metadata: {cwe: "CWE-798"}
+    patterns:
+      - pattern: $K = "$V"
+      - metavariable-regex:
+          metavariable: $K
+          regex: (?i).*(password|passwd|secret|api_?key|token).*
+      - metavariable-regex:
+          metavariable: $V
+          regex: .{6,}

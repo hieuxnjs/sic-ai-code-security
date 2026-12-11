@@ -1,0 +1,99 @@
+rules:
+  - id: sic.js.eval
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: eval/new Function trên dữ liệu không tin cậy cho phép thực thi mã tùy ý.
+    metadata: {cwe: "CWE-95"}
+    patterns:
+      - pattern-either:
+          - pattern: eval($X)
+          - pattern: new Function(..., $X)
+          - pattern: setTimeout("..." + $X, ...)
+      - pattern-not: eval("...")
+  - id: sic.js.command-injection
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: child_process.exec với chuỗi ghép từ dữ liệu đầu vào có thể bị chèn lệnh. Dùng execFile/spawn với mảng đối số.
+    metadata: {cwe: "CWE-78"}
+    pattern-either:
+      - pattern: $CP.exec($A + $B, ...)
+      - pattern: $CP.exec(`...${$X}...`, ...)
+      - pattern: $CP.execSync($A + $B, ...)
+      - pattern: $CP.execSync(`...${$X}...`, ...)
+      - pattern: exec($A + $B, ...)
+      - pattern: exec(`...${$X}...`, ...)
+  - id: sic.js.sql-injection
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: Câu SQL được nối chuỗi với biến. Dùng truy vấn tham số hóa.
+    metadata: {cwe: "CWE-89"}
+    pattern-either:
+      - pattern: $DB.query("..." + $X, ...)
+      - pattern: $DB.query(`...${$X}...`, ...)
+      - pattern: $DB.execute("..." + $X, ...)
+      - pattern: $DB.execute(`...${$X}...`, ...)
+      - pattern: $DB.raw("..." + $X, ...)
+      - pattern: $DB.raw(`...${$X}...`, ...)
+  - id: sic.js.xss-innerhtml
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: Gán HTML chưa được làm sạch (innerHTML/outerHTML/document.write) có thể gây XSS. Dùng textContent hoặc thư viện sanitize.
+    metadata: {cwe: "CWE-79"}
+    patterns:
+      - pattern-either:
+          - pattern: $E.innerHTML = $X
+          - pattern: $E.outerHTML = $X
+          - pattern: document.write($X)
+          - pattern: $E.insertAdjacentHTML($P, $X)
+      - pattern-not: $E.innerHTML = "..."
+  - id: sic.js.express-xss-send
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: Trả dữ liệu người dùng (req.query/req.body/req.params) thẳng về phản hồi có thể gây reflected XSS.
+    metadata: {cwe: "CWE-79"}
+    pattern-either:
+      - pattern: $RES.send(<... $REQ.query ...>)
+      - pattern: $RES.send(<... $REQ.params ...>)
+      - pattern: $RES.send(<... $REQ.body ...>)
+      - pattern: $RES.write(<... $REQ.query ...>)
+  - id: sic.js.path-traversal
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: Đường dẫn file lấy từ dữ liệu người dùng. Chuẩn hóa bằng path.resolve và kiểm tra thư mục gốc.
+    metadata: {cwe: "CWE-22"}
+    pattern-either:
+      - pattern: $FS.readFile(<... $REQ.query ...>, ...)
+      - pattern: $FS.readFileSync(<... $REQ.query ...>, ...)
+      - pattern: $FS.readFile(<... $REQ.params ...>, ...)
+      - pattern: $FS.readFileSync(<... $REQ.params ...>, ...)
+      - pattern: $RES.sendFile(<... $REQ.query ...>, ...)
+  - id: sic.js.prototype-pollution
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: Gán thuộc tính theo khóa động lồng nhau có thể gây prototype pollution. Chặn khóa __proto__/constructor/prototype.
+    metadata: {cwe: "CWE-1321"}
+    pattern: $OBJ[$K1][$K2] = $V
+  - id: sic.js.weak-hash
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: MD5/SHA-1 không an toàn cho mật khẩu hoặc chữ ký.
+    metadata: {cwe: "CWE-327"}
+    pattern-either:
+      - pattern: crypto.createHash("md5")
+      - pattern: crypto.createHash("sha1")
+  - id: sic.js.hardcoded-secret
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: Có vẻ là khóa bí mật/mật khẩu viết cứng trong mã nguồn. Đọc từ biến môi trường.
+    metadata: {cwe: "CWE-798"}
+    patterns:
+      - pattern-either:
+          - pattern: const $K = "$V"
+          - pattern: let $K = "$V"
+          - pattern: var $K = "$V"
+      - metavariable-regex:
+          metavariable: $K
+          regex: (?i).*(password|passwd|secret|api_?key|token).*
+      - metavariable-regex:
+          metavariable: $V
+          regex: .{6,}
