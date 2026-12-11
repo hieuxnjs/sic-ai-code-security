@@ -1,6 +1,7 @@
 // AI Service GIẢ để thử plugin khi chưa có AI Service thật (chưa dùng mô hình thật).
-// Hỗ trợ: GET /health, POST /scan, GET /scan/{id}, DELETE /scan/{id}.
+// Hỗ trợ: GET /health, POST /scan, GET|DELETE /scan/{id}, POST /explain, /tests, /performance.
 // Chạy: npm run mock   (cổng mặc định 8000, đổi bằng biến môi trường PORT)
+// MOCK_LLM_DOWN=1 để giả lập LLM không khả dụng (503); MOCK_LLM_MS đổi độ trễ LLM giả.
 const http = require("http");
 
 const PORT = Number(process.env.PORT || 8000);
@@ -87,11 +88,81 @@ function send(res, code, obj) {
   res.end(JSON.stringify(obj));
 }
 
+// ---- Các endpoint LLM giả: /explain, /tests, /performance ----
+const LLM_DOWN = process.env.MOCK_LLM_DOWN === "1";
+const LLM_DELAY = Number(process.env.MOCK_LLM_MS || 800);
+
+function readJson(req, cb) {
+  let body = "";
+  req.on("data", (c) => (body += c));
+  req.on("end", () => {
+    try { cb(null, JSON.parse(body || "{}")); } catch (e) { cb(e); }
+  });
+}
+
+function llmRoute(req, res, handler) {
+  readJson(req, (err, data) => {
+    if (err) return send(res, 400, { detail: "JSON không hợp lệ" });
+    if (typeof data.code !== "string" || !data.code.trim()) {
+      return send(res, 400, { detail: "Thiếu trường code" });
+    }
+    if (LLM_DOWN) return send(res, 503, { detail: "LLM tạm thời không khả dụng" });
+    setTimeout(() => send(res, 200, handler(data)), LLM_DELAY);
+  });
+}
+
+function ruleOf(code) {
+  for (const [re, cwe, score, message] of RULES) {
+    if (re.test(code)) return { cwe, score, message };
+  }
+  return null;
+}
+
+function explainOf(d) {
+  const r = ruleOf(d.code);
+  return {
+    function: d.function_name,
+    cwe: r ? r.cwe : null,
+    risk: r ? (r.score >= 0.8 ? "high" : "medium") : "low",
+    explanation: r
+      ? `[MOCK] ${r.message} Kẻ tấn công có thể điều khiển dữ liệu đầu vào để thay đổi hành vi của hàm ${d.function_name}.`
+      : `[MOCK] Không thấy mẫu rủi ro rõ ràng trong hàm ${d.function_name}.`,
+    fix_example: r ? "# [MOCK] Dùng truy vấn tham số hóa / API an toàn thay cho nối chuỗi." : null,
+  };
+}
+
+function testsOf(d) {
+  const name = d.function_name || "func";
+  return {
+    function: name,
+    assumptions: {
+      inputs: [{ name: "x", type: "str", example: "abc" }],
+      mocks: ["Kết nối cơ sở dữ liệu được thay bằng đối tượng giả"],
+      notes: "[MOCK] Giả định tham số đầu tiên là chuỗi do người dùng nhập.",
+    },
+    test_code: `def test_${name}_basic():\n    # [MOCK]\n    assert ${name}("abc") is not None\n`,
+    run_result: { total: 2, passed: 2, failed: 0, duration_ms: 120, output: "2 passed in 0.12s" },
+  };
+}
+
+function performanceOf(d) {
+  return {
+    function: d.function_name,
+    suggestions: [
+      { title: "[MOCK] Tránh tính lại trong vòng lặp", detail: "Đưa phép tính không đổi ra ngoài vòng lặp." },
+      { title: "[MOCK] Dùng set thay list khi kiểm tra tồn tại", detail: "Độ phức tạp từ O(n) xuống O(1)." },
+    ],
+  };
+}
+
 const server = http.createServer((req, res) => {
   const url = req.url.split("?")[0];
   if (req.method === "GET" && url === "/health") {
-    return send(res, 200, { status: "ok", model_loaded: false, version: "mock-0.2" });
+    return send(res, 200, { status: "ok", model_loaded: false, version: "mock-0.3" });
   }
+  if (req.method === "POST" && url === "/explain") return llmRoute(req, res, explainOf);
+  if (req.method === "POST" && url === "/tests") return llmRoute(req, res, testsOf);
+  if (req.method === "POST" && url === "/performance") return llmRoute(req, res, performanceOf);
   if (req.method === "POST" && url === "/scan") {
     let body = "";
     req.on("data", (c) => (body += c));
