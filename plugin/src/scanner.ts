@@ -128,11 +128,16 @@ export interface ScanOutcome {
   cancelled: boolean;
 }
 
-/** Quét workspace theo từng lô: POST /scan -> poll GET /scan/{id} -> cập nhật Diagnostics. */
+/**
+ * Quét workspace theo từng lô: POST /scan -> poll GET /scan/{id} -> cập nhật Diagnostics.
+ * `onFindings` (tùy chọn) được gọi mỗi khi có danh sách phát hiện mới, kể cả kết quả từng phần,
+ * để Tree View cập nhật cùng lúc với Problems panel.
+ */
 export async function scanWorkspace(
   collection: vscode.DiagnosticCollection,
   progress: vscode.Progress<{ message?: string; increment?: number }>,
-  token: vscode.CancellationToken
+  token: vscode.CancellationToken,
+  onFindings?: (findings: Finding[]) => void
 ): Promise<ScanOutcome> {
   progress.report({ message: "đang duyệt workspace..." });
   const { files, skipped } = await collectFiles();
@@ -147,6 +152,7 @@ export async function scanWorkspace(
   const batches = chunk(files, cfg("batchSize", 20));
   const done: Finding[] = []; // phát hiện của các lô đã xong
   collection.clear();
+  onFindings?.([]);
 
   for (let b = 0; b < batches.length; b++) {
     if (token.isCancellationRequested) {
@@ -171,6 +177,7 @@ export async function scanWorkspace(
       progress.report({ message: p ? `${label}: ${p.done}/${p.total} file` : label });
       // Hiển thị cả kết quả từng phần của lô đang chạy
       publish(collection, [...done, ...(last.findings ?? [])], byPath, minScore);
+      onFindings?.([...done, ...(last.findings ?? [])]);
 
       if (last.status === "done") {
         break;
@@ -198,5 +205,6 @@ export async function scanWorkspace(
     }
   }
   outcome.findings = publish(collection, done, byPath, minScore);
+  onFindings?.(done);
   return outcome;
 }

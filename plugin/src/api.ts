@@ -28,6 +28,61 @@ export interface ScanStatus {
   error?: string;
 }
 
+// ---- Lệnh theo yêu cầu (LLM): /explain, /tests, /performance ----
+// CHÚ Ý: đây là cấu trúc ĐỀ XUẤT từ mock server, chưa có trong OpenAPI. Chờ họp 14/12.
+
+export interface LlmRequest {
+  language: string;
+  function_name: string;
+  code: string;
+  finding?: Finding;
+}
+
+export interface ExplainResult {
+  function: string;
+  cwe: string | null;
+  risk: "high" | "medium" | "low";
+  explanation: string;
+  fix_example: string | null;
+}
+
+export interface TestAssumptions {
+  inputs: { name: string; type: string; example?: unknown }[];
+  mocks: string[];
+  notes?: string;
+}
+
+export interface TestRunResult {
+  total: number;
+  passed: number;
+  failed: number;
+  duration_ms: number;
+  output: string;
+}
+
+export interface TestsResult {
+  function: string;
+  assumptions: TestAssumptions;
+  test_code: string;
+  run_result: TestRunResult;
+}
+
+export interface PerformanceResult {
+  function: string;
+  suggestions: { title: string; detail: string }[];
+}
+
+/** Lỗi HTTP từ AI Service; giữ message dạng "HTTP <mã>" như trước để code cũ không bị ảnh hưởng. */
+export class ApiError extends Error {
+  constructor(
+    public readonly status: number,
+    public readonly detail?: string,
+  ) {
+    super(`HTTP ${status}`);
+    this.name = "ApiError";
+  }
+}
+
 export function serviceUrl(): string {
   const url = vscode.workspace
     .getConfiguration("sic")
@@ -35,17 +90,58 @@ export function serviceUrl(): string {
   return url.replace(/\/+$/, "");
 }
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+async function request<T>(
+  method: string,
+  path: string,
+  body?: unknown,
+  timeoutMs = 30000,
+): Promise<T> {
   const res = await fetch(`${serviceUrl()}${path}`, {
     method,
     headers: body === undefined ? undefined : { "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
-    signal: AbortSignal.timeout(30000),
+    signal: AbortSignal.timeout(timeoutMs),
   });
   if (!res.ok) {
-    throw new Error(`HTTP ${res.status}`);
+    let detail: string | undefined;
+    try {
+      const j = (await res.json()) as { detail?: unknown };
+      if (typeof j.detail === "string") detail = j.detail;
+    } catch {
+      // phản hồi lỗi không phải JSON, bỏ qua
+    }
+    throw new ApiError(res.status, detail);
   }
   return (await res.json()) as T;
+}
+
+/** Đổi lỗi kỹ thuật thành câu tiếng Việt dễ hiểu cho người dùng. */
+export function describeError(e: unknown): string {
+  if (e instanceof ApiError) {
+    if (e.status === 503) {
+      return "Dịch vụ AI (LLM) tạm thời không khả dụng. Phần quét vẫn dùng được, hãy thử lại sau.";
+    }
+    if (e.status === 400) {
+      return `Yêu cầu không hợp lệ${e.detail ? `: ${e.detail}` : ""}.`;
+    }
+    if (e.status === 404) {
+      return "AI Service không có chức năng này (có thể phiên bản chưa khớp).";
+    }
+    if (e.status === 429) {
+      return "Đã vượt hạn mức gọi LLM. Hãy thử lại sau.";
+    }
+    return `AI Service báo lỗi (HTTP ${e.status})${e.detail ? `: ${e.detail}` : ""}.`;
+  }
+  if (e instanceof Error) {
+    if (e.name === "TimeoutError" || e.name === "AbortError") {
+      return "AI Service phản hồi quá lâu (hết thời gian chờ). Hãy thử lại hoặc kiểm tra dịch vụ.";
+    }
+    if (e instanceof TypeError) {
+      return `Không kết nối được AI Service tại ${serviceUrl()}. Hãy kiểm tra dịch vụ đã chạy chưa (docker-compose hoặc npm run mock).`;
+    }
+    return e.message;
+  }
+  return String(e);
 }
 
 export const health = () => request<{ status?: string }>("GET", "/health");
@@ -58,3 +154,14 @@ export const getScan = (id: string) =>
 
 export const cancelScan = (id: string) =>
   request<unknown>("DELETE", `/scan/${encodeURIComponent(id)}`);
+
+const LLM_TIMEOUT_MS = 90000;
+
+export const explain = (req: LlmRequest) =>
+  request<ExplainResult>("POST", "/explain", req, LLM_TIMEOUT_MS);
+
+export const generateTests = (req: LlmRequest) =>
+  request<TestsResult>("POST", "/tests", req, LLM_TIMEOUT_MS);
+
+export const suggestPerformance = (req: LlmRequest) =>
+  request<PerformanceResult>("POST", "/performance", req, LLM_TIMEOUT_MS);
