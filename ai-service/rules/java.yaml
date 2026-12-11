@@ -1,0 +1,72 @@
+rules:
+  - id: sic.java.sql-injection-concat
+    languages: [java]
+    severity: ERROR
+    message: Câu SQL được nối chuỗi với biến. Dùng PreparedStatement với tham số (?).
+    metadata: {cwe: "CWE-89"}
+    pattern-either:
+      - pattern: (java.sql.Statement $S).executeQuery("..." + $X)
+      - pattern: (java.sql.Statement $S).execute("..." + $X)
+      - pattern: (java.sql.Statement $S).executeUpdate("..." + $X)
+      - pattern: $S.executeQuery($A + $X)
+      - pattern: $S.executeUpdate($A + $X)
+      - pattern: $C.createQuery("..." + $X, ...)
+      - pattern: $C.prepareStatement("..." + $X, ...)
+  - id: sic.java.command-injection
+    languages: [java]
+    severity: ERROR
+    message: Runtime.exec / ProcessBuilder với dữ liệu đầu vào có thể bị chèn lệnh.
+    metadata: {cwe: "CWE-78"}
+    pattern-either:
+      - pattern: Runtime.getRuntime().exec($X + $Y)
+      - pattern: Runtime.getRuntime().exec(String.format(...))
+      - pattern: new ProcessBuilder("sh", "-c", $X)
+      - pattern: new ProcessBuilder("bash", "-c", $X)
+      - pattern: new ProcessBuilder("cmd", "/c", $X)
+  - id: sic.java.insecure-deserialization
+    languages: [java]
+    severity: ERROR
+    message: ObjectInputStream.readObject trên dữ liệu không tin cậy có thể dẫn tới thực thi mã. Dùng bộ lọc ObjectInputFilter hoặc định dạng an toàn (JSON).
+    metadata: {cwe: "CWE-502"}
+    pattern-either:
+      - pattern: (java.io.ObjectInputStream $O).readObject()
+      - pattern: new ObjectInputStream(...).readObject()
+      - pattern: new XMLDecoder(...).readObject()
+  - id: sic.java.xxe
+    languages: [java]
+    severity: WARNING
+    message: Tạo XML parser mà không tắt DTD/thực thể ngoài có thể bị XXE. Đặt feature disallow-doctype-decl = true.
+    metadata: {cwe: "CWE-611"}
+    patterns:
+      - pattern-either:
+          - pattern: DocumentBuilderFactory.newInstance()
+          - pattern: SAXParserFactory.newInstance()
+          - pattern: XMLInputFactory.newInstance()
+      - pattern-not-inside: |
+          $F = $X.newInstance();
+          ...
+          $F.setFeature(...);
+  - id: sic.java.path-traversal
+    languages: [java]
+    severity: WARNING
+    message: Đường dẫn file ghép từ dữ liệu đầu vào. Chuẩn hóa (normalize/getCanonicalPath) và kiểm tra thư mục gốc.
+    metadata: {cwe: "CWE-22"}
+    pattern-either:
+      - pattern: new File($D + $X)
+      - pattern: new FileInputStream($D + $X)
+      - pattern: Paths.get($D + $X)
+  - id: sic.java.weak-hash
+    languages: [java]
+    severity: WARNING
+    message: MD5/SHA-1 không an toàn cho mật khẩu hoặc chữ ký.
+    metadata: {cwe: "CWE-327"}
+    pattern-either:
+      - pattern: MessageDigest.getInstance("MD5")
+      - pattern: MessageDigest.getInstance("SHA-1")
+      - pattern: MessageDigest.getInstance("SHA1")
+  - id: sic.java.weak-random
+    languages: [java]
+    severity: INFO
+    message: java.util.Random không phù hợp cho mục đích bảo mật (token, mật khẩu). Dùng SecureRandom.
+    metadata: {cwe: "CWE-330"}
+    pattern: new java.util.Random(...)
