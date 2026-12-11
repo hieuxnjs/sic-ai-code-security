@@ -340,6 +340,14 @@ components:
           - type: 'null'
           title: Model Probability
           description: Xác suất thô của mô hình (nếu có)
+        xai_lines:
+          anyOf:
+          - items:
+              type: integer
+            type: array
+          - type: 'null'
+          title: Xai Lines
+          description: Dòng ảnh hưởng nhiều nhất tới dự đoán của mô hình (XAI)
       type: object
       required:
       - file
@@ -582,6 +590,7 @@ components:
           - parsing
           - semgrep
           - model
+          - xai
           - done
           title: Phase
         progress:
@@ -595,6 +604,16 @@ components:
           type: boolean
           title: Model Used
           default: false
+        functions:
+          type: integer
+          title: Functions
+          default: 0
+        timings_ms:
+          additionalProperties:
+            type: integer
+          type: object
+          title: Timings Ms
+          description: Thời gian từng pha (parse, semgrep, model, xai)
         warnings:
           items:
             type: string

@@ -137,6 +137,26 @@ class Predictor:
         return probs
 
 
+    def explain_lines(self, code: str, language: str, top_k: int = 3, max_lines: int = 60) -> Optional[list[tuple[int, float]]]:
+        """XAI bằng che từng dòng (occlusion): bỏ lần lượt từng dòng, đo xác suất giảm bao nhiêu.
+
+        Trả danh sách (chỉ số dòng trong ``code`` tính từ 0, mức đóng góp) của tối đa ``top_k`` dòng làm
+        xác suất "có lỗi" giảm nhiều nhất khi bị bỏ. None nếu chưa có mô hình. Không phụ thuộc kiến trúc
+        mô hình nên dùng được cho mọi checkpoint; chi phí = số dòng lần suy luận (giới hạn ``max_lines``).
+        """
+        lines = code.split("\n")
+        candidates = [i for i, ln in enumerate(lines) if ln.strip() and i > 0][:max_lines]  # bỏ dòng chữ ký hàm
+        if not candidates:
+            return []
+        variants = [code] + ["\n".join(lines[:i] + lines[i + 1:]) for i in candidates]
+        probs = self.predict(variants, language)
+        if probs is None:
+            return None
+        base = probs[0]
+        scored = sorted(((i, base - p) for i, p in zip(candidates, probs[1:])), key=lambda x: -x[1])
+        return [(i, round(d, 4)) for i, d in scored[:top_k] if d > 0.005]
+
+
 predictor = Predictor(
     checkpoint_dir=settings.model_checkpoint_dir,
     strategy=settings.model_long_code_strategy,

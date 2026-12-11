@@ -50,6 +50,7 @@ class Finding(BaseModel):
     suspicious_lines: list[int] = Field(default_factory=list, description="Đánh số từ 1")
     message: str = ""
     model_probability: Optional[float] = Field(None, description="Xác suất thô của mô hình (nếu có)")
+    xai_lines: Optional[list[int]] = Field(None, description="Dòng ảnh hưởng nhiều nhất tới dự đoán của mô hình (XAI)")
 
 
 class Progress(BaseModel):
@@ -60,10 +61,12 @@ class Progress(BaseModel):
 class ScanStatus(BaseModel):
     scan_id: str
     status: Literal["queued", "running", "done", "cancelled", "failed"]
-    phase: Literal["queued", "parsing", "semgrep", "model", "done"]
+    phase: Literal["queued", "parsing", "semgrep", "model", "xai", "done"]
     progress: Progress
     findings: list[Finding]
     model_used: bool = False
+    functions: int = 0
+    timings_ms: dict[str, int] = Field(default_factory=dict, description="Thời gian từng pha (parse, semgrep, model, xai)")
     warnings: list[str] = Field(default_factory=list)
     error: Optional[str] = None
 

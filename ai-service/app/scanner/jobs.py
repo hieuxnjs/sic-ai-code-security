@@ -32,13 +32,15 @@ class ScanJob:
     id: str
     files: list[tuple[str, str, str]]  # (path, language, content)
     status: str = "queued"  # queued | running | done | cancelled | failed
-    phase: str = "queued"  # queued | parsing | semgrep | model | done
+    phase: str = "queued"  # queued | parsing | semgrep | model | xai | done
     done: int = 0
     total: int = 0
     findings: list[dict] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     error: Optional[str] = None
     model_used: bool = False
+    timings_ms: dict = field(default_factory=dict)  # thời gian từng pha, dùng để đo độ trễ cho báo cáo
+    functions: int = 0
     created_at: float = field(default_factory=time.time)
     finished_at: Optional[float] = None
     cancel_event: threading.Event = field(default_factory=threading.Event)
@@ -51,6 +53,8 @@ class ScanJob:
             "progress": {"done": self.done, "total": self.total},
             "findings": sorted(self.findings, key=lambda f: (-f["score"], f["file"], f["start_line"])),
             "model_used": self.model_used,
+            "functions": self.functions,
+            "timings_ms": self.timings_ms,
             "warnings": self.warnings,
             "error": self.error,
         }
@@ -84,6 +88,7 @@ class ScanManager:
         self._lock = threading.Lock()
         self._pool = ThreadPoolExecutor(max_workers=max_workers, thread_name_prefix="scan")
         self.cache = ProbCache()
+        self.xai_cache: dict[tuple[str, str], list] = {}
 
     # ---------- API công khai ----------
     def submit(self, files: list[tuple[str, str, str]], warnings: Optional[list[str]] = None) -> ScanJob:
@@ -133,6 +138,14 @@ class ScanManager:
             job.finished_at = job.finished_at or time.time()
 
     def _scan(self, job: ScanJob) -> None:
+        t0 = time.perf_counter()
+
+        def mark(phase: str) -> None:
+            nonlocal t0
+            now = time.perf_counter()
+            job.timings_ms[phase] = int((now - t0) * 1000)
+            t0 = now
+
         # 1) Tách hàm
         parsed: dict[str, tuple[str, list[FunctionInfo]]] = {}
         for path, lang, content in job.files:
@@ -143,6 +156,9 @@ class ScanManager:
             except Exception as e:  # noqa: BLE001 — file lỗi không làm hỏng cả job
                 job.warnings.append(f"{path}: không tách được hàm ({e})")
                 parsed[path] = (lang, [])
+
+        job.functions = sum(len(fs) for _, fs in parsed.values())
+        mark("parse")
 
         # 2) Semgrep cả lô -> đợt 1
         job.phase = "semgrep"
@@ -157,6 +173,7 @@ class ScanManager:
         job.findings = [
             f for p, (_, funcs) in parsed.items() for f in ensemble.semgrep_findings(p, funcs, hits_by_file.get(p, []))
         ]
+        mark("semgrep")
 
         # 3) Mô hình -> đợt 2
         langs = {lang for lang, _ in parsed.values()}
@@ -187,6 +204,35 @@ class ScanManager:
             merged.extend(ensemble.combine(path, funcs, hits_by_file.get(path, []), probs, settings.model_threshold))
             job.done += 1
         job.findings = merged
+        mark("model")
+
+        # 4) XAI cho top-N phát hiện có mô hình tham gia -> tô dòng đáng ngờ
+        if settings.xai_top_n <= 0:
+            return
+        job.phase = "xai"
+        funcs_by_key = {(p, f.start_line, f.end_line): (lang, f) for p, (lang, fs) in parsed.items() for f in fs}
+        targets = sorted((f for f in merged if f["source"] in {"model", "model+semgrep"}), key=lambda f: -f["score"])
+        for finding in targets[: settings.xai_top_n]:
+            if job.cancel_event.is_set():
+                return
+            entry = funcs_by_key.get((finding["file"], finding["start_line"], finding["end_line"]))
+            if entry is None:
+                continue
+            lang, func = entry
+            key = ("xai:" + lang, func.hash)
+            lines = self.xai_cache.get(key)
+            if lines is None:
+                lines = predictor.explain_lines(func.code, lang) or []
+                self.xai_cache[key] = lines
+            if not lines:
+                continue
+            code_start = func.end_line - func.code.count("\n")  # dòng đầu của code (sau decorator nếu có)
+            xai_lines = [code_start + i for i, _ in lines]
+            finding["xai_lines"] = xai_lines
+            if finding["source"] == "model":
+                finding["suspicious_lines"] = sorted(set(xai_lines))
+                finding["message"] += " Dòng ảnh hưởng nhiều nhất tới dự đoán: " + ", ".join(map(str, xai_lines)) + "."
+        mark("xai")
 
 
 def prepare_files(raw_files: list[dict]) -> tuple[list[tuple[str, str, str]], list[str]]:

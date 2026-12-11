@@ -112,7 +112,7 @@ class LlmClient:
             raise LlmError(f"LLM báo lỗi HTTP {r.status_code}: {r.text[:300]}", 503)
 
     def _gemini(self, system: str, user: str, temperature: float) -> str:
-        model = settings.llm_model_name or "gemini-2.5-flash"
+        model = settings.llm_model_name or "gemini-3.5-flash-lite"
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
         body = {
             "systemInstruction": {"parts": [{"text": system}]},
