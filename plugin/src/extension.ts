@@ -1,8 +1,10 @@
 import * as vscode from "vscode";
-import { health, serviceUrl } from "./api";
+import { describeError, health, serviceUrl } from "./api";
 import { scanWorkspace } from "./scanner";
+import { FindingsTreeProvider, registerFindingsView } from "./treeView";
 
 let diagnostics: vscode.DiagnosticCollection;
+let tree: FindingsTreeProvider | undefined;
 let scanning = false;
 
 async function checkConnection(): Promise<boolean> {
@@ -14,11 +16,7 @@ async function checkConnection(): Promise<boolean> {
     );
     return true;
   } catch (err) {
-    const reason = err instanceof Error ? err.message : String(err);
-    vscode.window.showErrorMessage(
-      `SIC: không kết nối được AI Service tại ${baseUrl} (${reason}). ` +
-        "Hãy bật AI Service (hoặc `npm run mock` trong thư mục plugin) rồi thử lại."
-    );
+    vscode.window.showErrorMessage(`SIC: ${describeError(err)}`);
     return false;
   }
 }
@@ -44,7 +42,8 @@ async function scanCommand(): Promise<void> {
         title: "SIC: đang quét workspace",
         cancellable: true,
       },
-      (progress, token) => scanWorkspace(diagnostics, progress, token)
+      (progress, token) =>
+        scanWorkspace(diagnostics, progress, token, (findings) => tree?.setFindings(findings))
     );
 
     if (outcome.scannedFiles === 0 && !outcome.cancelled) {
@@ -56,11 +55,10 @@ async function scanCommand(): Promise<void> {
     const skipped = outcome.skippedFiles > 0 ? `, bỏ qua ${outcome.skippedFiles} file` : "";
     const head = outcome.cancelled ? "SIC: đã hủy quét" : "SIC: quét xong";
     vscode.window.showInformationMessage(
-      `${head} — ${outcome.scannedFiles} file${skipped}, ${outcome.findings} phát hiện. Xem tab Problems (Ctrl+Shift+M).`
+      `${head} — ${outcome.scannedFiles} file${skipped}, ${outcome.findings} phát hiện. Xem view SIC ở thanh bên hoặc tab Problems (Ctrl+Shift+M).`
     );
   } catch (err) {
-    const reason = err instanceof Error ? err.message : String(err);
-    vscode.window.showErrorMessage(`SIC: quét thất bại — ${reason}`);
+    vscode.window.showErrorMessage(`SIC: quét thất bại — ${describeError(err)}`);
   } finally {
     scanning = false;
   }
@@ -68,11 +66,15 @@ async function scanCommand(): Promise<void> {
 
 export function activate(context: vscode.ExtensionContext): void {
   diagnostics = vscode.languages.createDiagnosticCollection("sic");
+  tree = registerFindingsView(context);
   context.subscriptions.push(
     diagnostics,
     vscode.commands.registerCommand("sic.scanWorkspace", scanCommand),
     vscode.commands.registerCommand("sic.checkConnection", () => void checkConnection()),
-    vscode.commands.registerCommand("sic.clear", () => diagnostics.clear())
+    vscode.commands.registerCommand("sic.clear", () => {
+      diagnostics.clear();
+      tree?.setFindings([]);
+    })
   );
 }
 

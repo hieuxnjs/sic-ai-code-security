@@ -15,10 +15,32 @@
   "main": "./out/extension.js",
   "contributes": {
     "commands": [
-      { "command": "sic.scanWorkspace", "title": "SIC: Scan Workspace" },
+      { "command": "sic.scanWorkspace", "title": "SIC: Scan Workspace", "icon": "$(play)" },
       { "command": "sic.checkConnection", "title": "SIC: Kiểm tra kết nối AI Service" },
-      { "command": "sic.clear", "title": "SIC: Xóa cảnh báo" }
+      { "command": "sic.clear", "title": "SIC: Xóa cảnh báo", "icon": "$(clear-all)" },
+      { "command": "sic.tree.toggleGroup", "title": "SIC: Đổi cách gom nhóm (theo file / theo mức rủi ro)", "icon": "$(list-tree)" },
+      { "command": "sic.revealFinding", "title": "SIC: Mở tới dòng đáng ngờ" }
     ],
+    "viewsContainers": {
+      "activitybar": [
+        { "id": "sic", "title": "SIC", "icon": "media/sic.svg" }
+      ]
+    },
+    "views": {
+      "sic": [
+        { "id": "sicFindings", "name": "Phát hiện bảo mật" }
+      ]
+    },
+    "menus": {
+      "view/title": [
+        { "command": "sic.scanWorkspace", "when": "view == sicFindings", "group": "navigation@1" },
+        { "command": "sic.tree.toggleGroup", "when": "view == sicFindings", "group": "navigation@2" },
+        { "command": "sic.clear", "when": "view == sicFindings", "group": "navigation@3" }
+      ],
+      "commandPalette": [
+        { "command": "sic.revealFinding", "when": "false" }
+      ]
+    },
     "configuration": {
       "title": "SIC Code Assistant",
       "properties": {
@@ -56,6 +78,12 @@
           "type": "number",
           "default": 0.5,
           "description": "Chỉ hiển thị phát hiện có điểm từ ngưỡng này trở lên (0–1)."
+        },
+        "sic.scan.topN": {
+          "type": "number",
+          "default": 0,
+          "minimum": 0,
+          "description": "Trong Tree View, chỉ hiện N phát hiện có điểm cao nhất để giảm báo nhầm. 0 = không giới hạn."
         },
         "sic.scan.timeoutSeconds": {
           "type": "number",
