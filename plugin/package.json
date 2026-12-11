@@ -2,7 +2,7 @@
   "name": "sic-code-assistant",
   "displayName": "SIC Code Assistant",
   "description": "Phát hiện lỗi bảo mật, sinh unit test và gợi ý tối ưu mã nguồn (Samsung Innovation Campus).",
-  "version": "0.0.2",
+  "version": "0.1.0",
   "publisher": "sic-team",
   "license": "UNLICENSED",
   "engines": {
@@ -41,15 +41,15 @@
         { "command": "sic.clear", "when": "view == sicFindings", "group": "navigation@3" }
       ],
       "editor/context": [
-        { "command": "sic.explainFunction", "when": "editorLangId == python", "group": "sic@1" },
-        { "command": "sic.generateTests", "when": "editorLangId == python", "group": "sic@2" },
-        { "command": "sic.suggestPerformance", "when": "editorLangId == python", "group": "sic@3" }
+        { "command": "sic.explainFunction", "when": "editorLangId =~ /^(python|java|javascript|typescript|javascriptreact|typescriptreact)$/", "group": "sic@1" },
+        { "command": "sic.generateTests", "when": "editorLangId =~ /^(python|java|javascript|typescript|javascriptreact|typescriptreact)$/", "group": "sic@2" },
+        { "command": "sic.suggestPerformance", "when": "editorLangId =~ /^(python|java|javascript|typescript|javascriptreact|typescriptreact)$/", "group": "sic@3" }
       ],
       "commandPalette": [
         { "command": "sic.revealFinding", "when": "false" },
-        { "command": "sic.explainFunction", "when": "editorLangId == python" },
-        { "command": "sic.generateTests", "when": "editorLangId == python" },
-        { "command": "sic.suggestPerformance", "when": "editorLangId == python" }
+        { "command": "sic.explainFunction", "when": "editorLangId =~ /^(python|java|javascript|typescript|javascriptreact|typescriptreact)$/" },
+        { "command": "sic.generateTests", "when": "editorLangId =~ /^(python|java|javascript|typescript|javascriptreact|typescriptreact)$/" },
+        { "command": "sic.suggestPerformance", "when": "editorLangId =~ /^(python|java|javascript|typescript|javascriptreact|typescriptreact)$/" }
       ]
     },
     "configuration": {
@@ -62,8 +62,8 @@
         },
         "sic.scan.include": {
           "type": "string",
-          "default": "**/*.py",
-          "description": "Mẫu glob các file cần quét. Ví dụ thêm Java/JS: **/*.{py,java,js,ts}"
+          "default": "**/*.{py,java,js,jsx,ts,tsx}",
+          "description": "Mẫu glob các file cần quét. Ví dụ chỉ Python: **/*.py"
         },
         "sic.scan.exclude": {
           "type": "string",
@@ -100,6 +100,11 @@
           "type": "number",
           "default": 300,
           "description": "Thời gian chờ tối đa cho mỗi lô."
+        },
+        "sic.tests.confirmAssumptions": {
+          "type": "boolean",
+          "default": true,
+          "description": "Trước khi sinh unit test, cho xem và bổ sung các giả định ngữ cảnh mà LLM suy ra."
         },
         "sic.llm.confirmBeforeSend": {
           "type": "boolean",

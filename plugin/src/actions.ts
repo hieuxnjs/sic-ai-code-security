@@ -1,7 +1,17 @@
 // Lệnh theo yêu cầu cho từng hàm: Giải thích, Sinh unit test, Gợi ý tối ưu.
 // Ba đường vào: menu chuột phải trong editor, Quick Fix (bóng đèn) trên dòng bị gạch chân, Command Palette.
 import * as vscode from "vscode";
-import { describeError, explain, Finding, generateTests, LlmRequest, suggestPerformance } from "./api";
+import {
+  analyzeTests,
+  Assumptions,
+  describeError,
+  explain,
+  Finding,
+  generateTests,
+  LlmRequest,
+  parseFunctions,
+  suggestPerformance,
+} from "./api";
 import { findFunctionAt, FunctionInfo } from "./functions";
 import { pageHtml, renderExplain, renderPerformance, renderTests } from "./render";
 import { normalizePath } from "./util";
@@ -14,6 +24,16 @@ interface Target {
 }
 
 const MAX_CODE_CHARS = 20000;
+
+// languageId của VS Code -> ngôn ngữ của AI Service
+const LANGS: Record<string, string> = {
+  python: "python",
+  java: "java",
+  javascript: "javascript",
+  javascriptreact: "javascript",
+  typescript: "typescript",
+  typescriptreact: "typescript",
+};
 
 const META: Record<Kind, { command: string; progress: string; ask: string; panel: string }> = {
   explain: {
@@ -117,6 +137,92 @@ function showPanel(title: string, html: string): void {
   panel.webview.html = html;
 }
 
+/** Tìm hàm chứa dòng line0: Python tách ngay trong plugin, Java/JS/TS nhờ AI Service (tree-sitter /parse). */
+async function locateFunction(
+  doc: vscode.TextDocument,
+  language: string,
+  line0: number
+): Promise<FunctionInfo | undefined> {
+  if (language === "python") {
+    return findFunctionAt(doc.getText(), line0);
+  }
+  const rel = normalizePath(vscode.workspace.asRelativePath(doc.uri, false));
+  const funcs = await parseFunctions(language, doc.getText(), rel);
+  const line1 = line0 + 1;
+  let best: (typeof funcs)[number] | undefined;
+  for (const f of funcs) {
+    if (f.start_line <= line1 && line1 <= f.end_line) {
+      if (!best || f.end_line - f.start_line < best.end_line - best.start_line) {
+        best = f;
+      }
+    }
+  }
+  if (!best) {
+    return undefined;
+  }
+  const lines = doc.getText().split(/\r?\n/).slice(best.start_line - 1, best.end_line);
+  return { name: best.name, startLine: best.start_line, endLine: best.end_line, code: lines.join("\n") };
+}
+
+/** Đọc .assistant/rules.md (quy tắc nghiệp vụ) ở thư mục workspace chứa file, nếu có. */
+async function readRules(doc: vscode.TextDocument): Promise<string | undefined> {
+  const folder = vscode.workspace.getWorkspaceFolder(doc.uri);
+  if (!folder) {
+    return undefined;
+  }
+  try {
+    const bytes = await vscode.workspace.fs.readFile(vscode.Uri.joinPath(folder.uri, ".assistant", "rules.md"));
+    const text = new TextDecoder("utf-8").decode(bytes).trim();
+    return text ? text.slice(0, 8000) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Cho dev xem giả định LLM suy ra; dev có thể bổ sung trước khi sinh test. Trả undefined nếu hủy. */
+async function confirmAssumptions(name: string, a: Assumptions): Promise<Assumptions | undefined> {
+  const parts: string[] = [];
+  if (a.purpose) {
+    parts.push(`Mục đích: ${a.purpose}`);
+  }
+  if (a.inputs.length) {
+    parts.push(
+      "Đầu vào: " +
+        a.inputs.map((i) => `${i.name}: ${i.type}${i.example !== undefined ? ` (vd ${JSON.stringify(i.example)})` : ""}`).join("; ")
+    );
+  }
+  if (a.mocks.length) {
+    parts.push("Cần giả lập: " + a.mocks.join("; "));
+  }
+  if (a.rules.length) {
+    parts.push("Quy tắc suy ra:\n- " + a.rules.join("\n- "));
+  }
+  if (a.questions.length) {
+    parts.push("Cần bạn xác nhận:\n- " + a.questions.join("\n- "));
+  }
+  const pick = await vscode.window.showInformationMessage(
+    `SIC: giả định để sinh test cho ${name}`,
+    { modal: true, detail: parts.join("\n\n") || "LLM không nêu giả định nào." },
+    "Sinh test",
+    "Bổ sung / sửa giả định..."
+  );
+  if (pick === "Sinh test") {
+    return a;
+  }
+  if (pick !== "Bổ sung / sửa giả định...") {
+    return undefined;
+  }
+  const extra = await vscode.window.showInputBox({
+    title: `Bổ sung giả định cho ${name}`,
+    prompt: "Viết quy tắc đúng hoặc trả lời câu hỏi ở trên (ví dụ: giảm giá tối đa 100%, giá âm phải báo lỗi).",
+    ignoreFocusOut: true,
+  });
+  if (extra === undefined) {
+    return undefined;
+  }
+  return extra.trim() ? { ...a, rules: [...a.rules, `Dev xác nhận: ${extra.trim()}`], questions: [] } : a;
+}
+
 async function run(kind: Kind, arg?: unknown): Promise<void> {
   const m = META[kind];
   let doc: vscode.TextDocument;
@@ -127,20 +233,27 @@ async function run(kind: Kind, arg?: unknown): Promise<void> {
   } else {
     const editor = vscode.window.activeTextEditor;
     if (!editor) {
-      void vscode.window.showWarningMessage("SIC: hãy mở một file Python và đặt con trỏ trong hàm cần xử lý.");
+      void vscode.window.showWarningMessage("SIC: hãy mở một file mã nguồn và đặt con trỏ trong hàm cần xử lý.");
       return;
     }
     doc = editor.document;
     line0 = editor.selection.active.line;
   }
 
-  if (doc.languageId !== "python") {
-    void vscode.window.showWarningMessage("SIC: lệnh này hiện mới hỗ trợ Python (Java và JS/TS sẽ bổ sung sau).");
+  const language = LANGS[doc.languageId];
+  if (!language) {
+    void vscode.window.showWarningMessage("SIC: lệnh này hỗ trợ Python, Java, JavaScript và TypeScript.");
     return;
   }
-  const fn = findFunctionAt(doc.getText(), line0);
+  let fn: FunctionInfo | undefined;
+  try {
+    fn = await locateFunction(doc, language, line0);
+  } catch (err) {
+    void vscode.window.showErrorMessage(`SIC: ${describeError(err)}`);
+    return;
+  }
   if (!fn) {
-    void vscode.window.showWarningMessage("SIC: hãy đặt con trỏ bên trong một hàm Python.");
+    void vscode.window.showWarningMessage("SIC: hãy đặt con trỏ bên trong một hàm.");
     return;
   }
   if (fn.code.length > MAX_CODE_CHARS) {
@@ -154,12 +267,24 @@ async function run(kind: Kind, arg?: unknown): Promise<void> {
   }
 
   const req: LlmRequest = {
-    language: doc.languageId,
+    language,
     function_name: fn.name,
     code: fn.code,
     finding: findingFor(doc, fn),
+    rules: await readRules(doc),
   };
   try {
+    if (kind === "tests" && vscode.workspace.getConfiguration("sic.tests").get<boolean>("confirmAssumptions", true)) {
+      const analyzed = await vscode.window.withProgress(
+        { location: vscode.ProgressLocation.Notification, title: `SIC: đang phân tích ngữ cảnh hàm ${fn.name}...` },
+        () => analyzeTests(req)
+      );
+      const confirmed = await confirmAssumptions(fn.name, analyzed);
+      if (!confirmed) {
+        return;
+      }
+      req.assumptions = confirmed;
+    }
     const html = await vscode.window.withProgress(
       {
         location: vscode.ProgressLocation.Notification,
@@ -214,7 +339,7 @@ export function registerActions(context: vscode.ExtensionContext): void {
   }
   context.subscriptions.push(
     vscode.languages.registerCodeActionsProvider(
-      { language: "python", scheme: "file" },
+      Object.keys(LANGS).map((language) => ({ language, scheme: "file" })),
       new SicCodeActionProvider(),
       SicCodeActionProvider.metadata
     )

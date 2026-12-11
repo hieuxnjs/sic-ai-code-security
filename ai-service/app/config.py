@@ -48,6 +48,8 @@ class Settings:
     model_max_length: int = int(os.getenv("MODEL_MAX_LENGTH", "512"))
     model_long_code_strategy: str = os.getenv("MODEL_LONG_CODE_STRATEGY", "head_tail")
     model_enabled: bool = os.getenv("MODEL_ENABLED", "1") not in {"0", "false", "False"}
+    # Số phát hiện (điểm cao nhất, có mô hình tham gia) được tính XAI che-từng-dòng; 0 = tắt
+    xai_top_n: int = int(os.getenv("XAI_TOP_N", "5"))
 
     # Semgrep: danh sách config cách nhau bởi dấu phẩy. Mặc định dùng bộ luật local trong ai-service/rules
     # (chạy offline). Có thể thêm gói registry như "p/python,p/java" nếu máy có mạng.
