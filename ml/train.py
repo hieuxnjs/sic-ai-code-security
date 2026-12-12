@@ -281,9 +281,10 @@ def main() -> None:
 
     os.makedirs(args.output_dir, exist_ok=True)
 
-    # Tương thích các phiên bản transformers (eval_strategy từ >=4.41)
+    # Tương thích các phiên bản transformers (eval_strategy từ >=4.41; warmup_ratio bỏ từ >=5.0)
     ta_params = inspect.signature(TrainingArguments.__init__).parameters
     eval_key = "eval_strategy" if "eval_strategy" in ta_params else "evaluation_strategy"
+    warmup_key = "warmup_ratio" if "warmup_ratio" in ta_params else "warmup_steps"
 
     training_kwargs: Dict[str, Any] = {
         "output_dir": args.output_dir,
@@ -298,7 +299,7 @@ def main() -> None:
         "gradient_accumulation_steps": args.grad_accum,
         "num_train_epochs": args.epochs,
         "weight_decay": 0.01,
-        "warmup_ratio": 0.1,
+        warmup_key: 0.1,
         "fp16": torch.cuda.is_available(),
         "save_total_limit": 2,
         "seed": args.seed,
