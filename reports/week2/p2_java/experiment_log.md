@@ -54,7 +54,7 @@ Bảng dưới đây báo cáo kết quả E6 trên test; cấu hình model/ense
 ## 5. Việc tiếp theo
 
 - [x] Chạy E2: `python ml/tfidf_baseline.py --data_path data/processed/java.parquet --language java` (đã hoàn tất và cập nhật bảng kết quả).
-- [ ] Chạy thêm seed 43, 44 (cùng cấu hình, trên Kaggle/Colab) để ước lượng độ dao động.
+- [x] Chạy thêm seed 43, 44 (cùng cấu hình, trên Kaggle/Colab) để ước lượng độ dao động.
 - [ ] Phân tích lỗi: xem 20 ca FP có điểm cao nhất và 20 ca FN, nhóm theo CWE (làm cùng E6 ở Tuần 3).
 - [x] Bàn giao: `best_model` + `metrics_summary.json` đặt ở `checkpoints/unixcoder_best/java/`; AI Service tự đọc ngưỡng 0,43 từ `metrics_summary.json`.
 
@@ -73,3 +73,20 @@ Bảng dưới đây báo cáo kết quả E6 trên test; cấu hình model/ense
 | `E6c_fusion` | `weight=0.0, threshold=0.43` | 0.4552 | 0.7917 | **0.5781** | **0.7348** | **0.6038** | 361 | 432 | 95 |
 
 *Xem phân tích lỗi chi tiết (Top 20 FP / Top 20 FN theo CWE) tại [`reports/week3/p2_java/ensemble_and_error_analysis.md`](../../week3/p2_java/ensemble_and_error_analysis.md).*
+
+## 6. Độ ổn định 3 seed (42, 43, 44)
+
+Chạy seed 43/44 trên Kaggle với cùng cấu hình `head_tail`, 512 token, batch 8 × grad_accum 2, lr 2e-5, tối đa 4 epoch. Ngưỡng được chọn riêng trên tập val cho từng seed; test chỉ đánh giá sau khi chốt ngưỡng.
+
+| Seed | Ngưỡng val | Precision | Recall | F1 | ROC-AUC | PR-AUC |
+|---:|---:|---:|---:|---:|---:|---:|
+| 42 | 0.43 | 0.4552 | 0.7917 | 0.5781 | 0.7347 | 0.6037 |
+| 43 | 0.40 | 0.3616 | 0.8509 | 0.5075 | 0.6231 | 0.4197 |
+| 44 | 0.07 | 0.3987 | 0.9364 | 0.5593 | 0.7428 | 0.5978 |
+| **Mean ± std** | — | **0.4052 ± 0.0471** | **0.8597 ± 0.0727** | **0.5483 ± 0.0366** | **0.7002 ± 0.0669** | **0.5404 ± 0.1046** |
+
+Độ lệch chuẩn là **sample standard deviation** (`ddof=1`, `n=3`) để phù hợp với báo cáo tổng hợp trên Kaggle.
+
+- Seed 43 và 44 đều có Recall test cao hơn seed 42, nhưng Precision/F1 biến động rõ; seed 43 có PR-AUC thấp nhất (`0.4197`).
+- Seed 44 chọn ngưỡng rất thấp (`0.07`) trên val để đạt Recall cao, dẫn Recall test `0.9364` nhưng Precision chỉ `0.3987`.
+- Với 3 seed, F1 trung bình `0.5483 ± 0.0366` và PR-AUC trung bình `0.5404 ± 0.1046`. Kết quả vẫn có độ dao động lớn nên không nên trình bày một seed duy nhất là mức hiệu năng chắc chắn.
