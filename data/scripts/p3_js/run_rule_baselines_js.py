@@ -43,7 +43,9 @@ SEMGREP_LEVEL = {"INFO": 1, "WARNING": 2, "ERROR": 3}
 FILE_RE = re.compile(r"f(\d+)\.(?:js|ts)$")
 CWE_RE = re.compile(r"CWE-\d+", re.IGNORECASE)
 EXT = {"javascript": "js", "typescript": "ts"}
-WRAP_HEAD, WRAP_TAIL = "class __SicWrap {\n", "\n}\n"
+# Hàm tách từ CVEfixes hay là method của class hoặc thuộc tính object (`name: function () {...}`),
+# không parse được khi đứng một mình: thử lần lượt các cách bọc dưới đây.
+WRAPPERS = [("class __SicWrap {\n", "\n}\n"), ("var __sicObj = {\n", "\n};\n")]
 
 ESLINT_PACKAGES = ["eslint@9", "eslint-plugin-security@3", "@typescript-eslint/parser@8"]
 ESLINT_CONFIG = """
@@ -138,23 +140,23 @@ def run_eslint(paths: List[Path], tool_dir: Path) -> tuple[List[Dict[str, object
                 if any(m.get("fatal") for m in r.get("messages", []))} - {None}
 
     results = _eslint_json(eslint_bin, tool_dir, paths)
+    by_idx = {_index(r["filePath"]): r for r in results}
     fatal = fatal_set(results)
+    originals = {i: paths[i].read_text(encoding="utf-8") for i in fatal}
     wrapped = 0
-    if fatal:  # thử bọc trong class cho method đứng một mình
+    for head, tail in WRAPPERS:
+        if not fatal:
+            break
         for i in fatal:
-            src = paths[i].read_text(encoding="utf-8")
-            paths[i].write_text(WRAP_HEAD + src + WRAP_TAIL, encoding="utf-8", newline="\n")
+            paths[i].write_text(head + originals[i] + tail, encoding="utf-8", newline="\n")
         retry = _eslint_json(eslint_bin, tool_dir, [paths[i] for i in sorted(fatal)])
         still = fatal_set(retry)
-        for i in fatal - still:  # bọc giúp parse được: giữ bản bọc
-            wrapped += 1
-        for i in still:  # vẫn lỗi: trả về bản gốc để Semgrep dùng
-            src = paths[i].read_text(encoding="utf-8")
-            paths[i].write_text(src[len(WRAP_HEAD):-len(WRAP_TAIL)], encoding="utf-8", newline="\n")
-        by_idx = {_index(r["filePath"]): r for r in results}
-        by_idx.update({_index(r["filePath"]): r for r in retry})
-        results = list(by_idx.values())
+        wrapped += len(fatal - still)
+        by_idx.update({_index(r["filePath"]): r for r in retry if _index(r["filePath"]) not in still})
         fatal = still
+    for i in fatal:  # vẫn lỗi: trả bản gốc để Semgrep quét như cũ
+        paths[i].write_text(originals[i], encoding="utf-8", newline="\n")
+    results = list(by_idx.values())
 
     findings = _empty(n)
     for r in results:
