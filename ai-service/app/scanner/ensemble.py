@@ -13,9 +13,9 @@ Cụ thể:
 
 from __future__ import annotations
 
-from typing import Optional
+from typing import Any, Optional
 
-from app.parser.functions import FunctionInfo, innermost_function
+from app.parser import format_function_name, innermost_function
 from app.scanner.semgrep_runner import SemgrepHit
 
 
@@ -54,14 +54,14 @@ def _finding(
     return d
 
 
-def semgrep_findings(path: str, functions: list[FunctionInfo], hits: list[SemgrepHit]) -> list[dict]:
+def semgrep_findings(path: str, functions: list[dict[str, Any]], hits: list[SemgrepHit]) -> list[dict]:
     """Đợt 1: chỉ có Semgrep. Gom các phát hiện cùng hàm thành một finding."""
     return combine(path, functions, hits, model_probs=None, threshold=0.5)
 
 
 def combine(
     path: str,
-    functions: list[FunctionInfo],
+    functions: list[dict[str, Any]],
     hits: list[SemgrepHit],
     model_probs: Optional[dict[str, float]],
     threshold: float,
@@ -84,7 +84,7 @@ def combine(
 
     for i, f in enumerate(functions):
         f_hits = by_func.get(i, [])
-        p = model_probs.get(f.hash) if model_probs is not None else None
+        p = model_probs.get(f["code_hash"]) if model_probs is not None else None
         model_flag = p is not None and p >= threshold
         if not f_hits and not model_flag:
             continue
@@ -95,6 +95,7 @@ def combine(
         sem_score = max((h.score for h in f_hits), default=0.0)
         cwe = next((h.cwe for h in sorted(f_hits, key=lambda x: -x.score) if h.cwe), None)
         msgs = [f"[{h.rule_id}] {h.message}" for h in f_hits]
+        display_name = format_function_name(f)
 
         if f_hits and model_flag:
             ms = calibrate_model_score(p, threshold)
@@ -105,10 +106,10 @@ def combine(
         else:
             score, source = calibrate_model_score(p, threshold), "model"
             msgs.append(
-                f"Mô hình đánh giá hàm '{f.name}' có khả năng chứa lỗ hổng (xác suất {p:.2f}, ngưỡng {threshold:.2f})."
+                f"Mô hình đánh giá hàm '{display_name}' có khả năng chứa lỗ hổng (xác suất {p:.2f}, ngưỡng {threshold:.2f})."
             )
-            lines = [f.start_line]  # TODO(XAI): thay bằng explain_lines() khi có
+            lines = [f["start_line"]]  # TODO(XAI): thay bằng explain_lines() khi có
 
-        findings.append(_finding(path, f.name, f.start_line, f.end_line, score, source, cwe, lines,
+        findings.append(_finding(path, display_name, f["start_line"], f["end_line"], score, source, cwe, lines,
                                  " ".join(msgs), model_prob=p))
     return findings

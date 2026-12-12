@@ -13,11 +13,11 @@ import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
-from typing import Optional
+from typing import Any, Optional
 
 from app.config import settings
 from app.model.predictor import predictor
-from app.parser.functions import FunctionInfo, extract_functions, language_from_path, normalize_language
+from app.parser import extract_functions, language_from_path, normalize_language
 from app.scanner import ensemble
 from app.scanner.semgrep_runner import SemgrepHit, run_semgrep
 
@@ -147,7 +147,7 @@ class ScanManager:
             t0 = now
 
         # 1) Tách hàm
-        parsed: dict[str, tuple[str, list[FunctionInfo]]] = {}
+        parsed: dict[str, tuple[str, list[dict[str, Any]]]] = {}
         for path, lang, content in job.files:
             if job.cancel_event.is_set():
                 return
@@ -191,16 +191,18 @@ class ScanManager:
                 probs = {}
                 todo = []
                 for f in funcs:
-                    cached = self.cache.get(lang, f.hash)
+                    h = f["code_hash"]
+                    cached = self.cache.get(lang, h)
                     if cached is None:
                         todo.append(f)
                     else:
-                        probs[f.hash] = cached
+                        probs[h] = cached
                 if todo:
-                    out = predictor.predict([f.code for f in todo], lang) or []
+                    out = predictor.predict([f["code"] for f in todo], lang) or []
                     for f, p in zip(todo, out):
-                        probs[f.hash] = p
-                        self.cache.put(lang, f.hash, p)
+                        h = f["code_hash"]
+                        probs[h] = p
+                        self.cache.put(lang, h, p)
             merged.extend(ensemble.combine(path, funcs, hits_by_file.get(path, []), probs, predictor.threshold_for(lang)))
             job.done += 1
         job.findings = merged
@@ -210,7 +212,7 @@ class ScanManager:
         if settings.xai_top_n <= 0:
             return
         job.phase = "xai"
-        funcs_by_key = {(p, f.start_line, f.end_line): (lang, f) for p, (lang, fs) in parsed.items() for f in fs}
+        funcs_by_key = {(p, f["start_line"], f["end_line"]): (lang, f) for p, (lang, fs) in parsed.items() for f in fs}
         targets = sorted((f for f in merged if f["source"] in {"model", "model+semgrep"}), key=lambda f: -f["score"])
         for finding in targets[: settings.xai_top_n]:
             if job.cancel_event.is_set():
@@ -219,14 +221,14 @@ class ScanManager:
             if entry is None:
                 continue
             lang, func = entry
-            key = ("xai:" + lang, func.hash)
+            key = ("xai:" + lang, func["code_hash"])
             lines = self.xai_cache.get(key)
             if lines is None:
-                lines = predictor.explain_lines(func.code, lang) or []
+                lines = predictor.explain_lines(func["code"], lang) or []
                 self.xai_cache[key] = lines
             if not lines:
                 continue
-            code_start = func.end_line - func.code.count("\n")  # dòng đầu của code (sau decorator nếu có)
+            code_start = func["start_line"]
             xai_lines = [code_start + i for i, _ in lines]
             finding["xai_lines"] = xai_lines
             if finding["source"] == "model":

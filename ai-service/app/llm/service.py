@@ -8,7 +8,7 @@ from typing import Any, Optional
 from app.llm import prompts
 from app.llm.client import LlmError, llm
 from app.llm.secrets_filter import redact_secrets
-from app.parser.functions import normalize_language
+from app.parser import normalize_language
 from app.sandbox.runner import TestRun, run_python_tests
 
 log = logging.getLogger(__name__)

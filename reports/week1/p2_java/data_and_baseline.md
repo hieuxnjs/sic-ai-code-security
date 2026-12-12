@@ -76,7 +76,7 @@
 | Phương pháp | Precision | Recall | F1 | ROC-AUC | PR-AUC | Ghi chú |
 |---|---:|---:|---:|---:|---:|---|
 | **Semgrep (E1)** | **0.8857** | **0.0680** | **0.1263** | — | — | Semgrep `1.188.0`, bộ luật: `p/java`, `p/security-audit`, `p/owasp-top-ten` |
-| **TF-IDF + Random Forest (E2)** | *(chờ `ml/baseline_tfidf.py`)* | *(chờ `ml/baseline_tfidf.py`)* | *(chờ `ml/baseline_tfidf.py`)* | *(chờ)* | *(chờ)* | Sẽ cập nhật ngay khi Người 4 merge pipeline `ml/` |
+| **TF-IDF + Random Forest (E2)** | **0.3386** | **0.9912** | **0.5047** | **0.6240** | **0.5294** | `ml/tfidf_baseline.py` (`SEED=42`, ngưỡng `0.15` chọn trên `val` với `min_recall=0.75`; CM test: `TN=38, FP=883, FN=4, TP=452`) |
 
 ### Ma trận nhầm lẫn (Confusion Matrix) của Semgrep (E1) trên tập `test`
 

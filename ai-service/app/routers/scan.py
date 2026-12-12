@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException
 
-from app.parser.functions import extract_functions, normalize_language, SUPPORTED_LANGUAGES
+from app.parser import SUPPORTED_LANGUAGES, extract_functions, format_function_name, normalize_language
 from app.scanner.jobs import prepare_files, scan_manager
 from app.schemas import FunctionInfoOut, ParseRequest, ScanRequest, ScanStarted, ScanStatus
 
@@ -40,6 +40,11 @@ def parse(req: ParseRequest) -> list[dict]:
     if lang not in SUPPORTED_LANGUAGES:
         raise HTTPException(400, f"Ngôn ngữ không hỗ trợ: {req.language}")
     return [
-        {k: v for k, v in f.to_dict().items() if k != "code"}
+        {
+            "name": format_function_name(f),
+            "start_line": f["start_line"],
+            "end_line": f["end_line"],
+            "hash": f["code_hash"],
+        }
         for f in extract_functions(req.content, lang, req.path)
     ]

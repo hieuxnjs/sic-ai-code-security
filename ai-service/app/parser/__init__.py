@@ -6,6 +6,11 @@ from .treesitter_parser import (
     compute_code_hash,
     detect_language,
     extract_functions,
+    format_function_name,
+    innermost_function,
+    language_from_path,
+    normalize_language,
+    normalize_language_name,
 )
 
 __all__ = [
@@ -14,4 +19,9 @@ __all__ = [
     "compute_code_hash",
     "detect_language",
     "extract_functions",
+    "format_function_name",
+    "innermost_function",
+    "language_from_path",
+    "normalize_language",
+    "normalize_language_name",
 ]

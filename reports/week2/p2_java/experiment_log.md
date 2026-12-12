@@ -24,22 +24,23 @@ Ngưỡng chọn tự động bằng `find_best_threshold` (tối đa F1 với �
 | Phương pháp | Ngưỡng | Precision | Recall | F1 | ROC-AUC | PR-AUC |
 |---|---:|---:|---:|---:|---:|---:|
 | E1 Semgrep (`p/java`, `p/security-audit`, `p/owasp-top-ten`) | — | **0,8857** | 0,0680 | 0,1263 | — | — |
-| E2 TF-IDF + RF | — | *chưa chạy* | | | | |
-| **E3 UniXcoder fine-tune (seed 42)** | 0,43 | 0,4552 | **0,7917** | **0,5781** | 0,7347 | 0,6037 |
+| E2 TF-IDF + RF (`ml/tfidf_baseline.py`, seed 42) | 0,15 | 0,3386 | **0,9912** | 0,5047 | 0,6240 | 0,5294 |
+| **E3 UniXcoder fine-tune (seed 42)** | 0,43 | 0,4552 | 0,7917 | **0,5781** | **0,7347** | **0,6037** |
 
 Ma trận nhầm lẫn E3 trên test: TN 489, FP 432, FN 95, TP 361 (n = 1.377, 456 dương; tỉ lệ dương 0,331).
 
 ## 4. Nhận xét
 
 - **So với Semgrep:** mô hình bắt được 361/456 hàm lỗi (Recall 0,79) so với 31/456 của Semgrep (0,07), F1 cao hơn khoảng 4,6 lần. Đổi lại, Precision thấp hơn nhiều (0,46 so với 0,89): mô hình báo nhầm 432 hàm an toàn. Hai phương pháp bổ sung cho nhau, đúng là lý do dùng ensemble (E6): Semgrep cho cảnh báo chắc chắn, mô hình mở rộng độ phủ.
-- **Đạt cổng tuần 2** ("mô hình tốt hơn baseline ở Recall hoặc F1") so với E1. Cần chạy thêm E2 TF-IDF + RF cho Java để có mốc học máy cổ điển như Python.
+- **So với E2 (TF-IDF + Random Forest):** Để giữ Recall ≥ 0,75 trên val, TF-IDF + RF phải hạ ngưỡng xuống 0,15 (val: P=0,3351, R=0,9452, F1=0,4948, ROC-AUC=0,5529, PR-AUC=0,3823), dẫn đến trên test gần như gắn cờ toàn bộ mẫu (TP=452, FP=883/921 hàm an toàn, Precision chỉ 0,3386 ≈ tỉ lệ dương 0,331). **E3 UniXcoder vượt rõ cả E1 và E2** về F1 (0,5781 so với 0,5047), ROC-AUC (0,7347 so với 0,6240) và PR-AUC (0,6037 so với 0,5294), cắt giảm hơn một nửa số ca báo nhầm (432 so với 883) trong khi vẫn giữ Recall ~0,79.
+- **Đạt cổng tuần 2** ("mô hình tốt hơn baseline ở Recall hoặc F1") so với cả E1 và E2.
 - **PR-AUC 0,60** trên test, cao hơn mức ngẫu nhiên (0,33) khoảng 0,27; tốt hơn rõ Python (PR-AUC 0,48, mức ngẫu nhiên 0,385).
 - **Chênh lệch val và test lớn** (ROC-AUC 0,60 so với 0,73; PR-AUC 0,39 so với 0,60). Mỗi tập chỉ có 39 project, nên kết quả phụ thuộc nhiều vào việc project nào rơi vào tập nào. Con số test có thể lạc quan; không nên trình bày 0,73 như mức chắc chắn. Ngưỡng 0,43 vẫn giữ được Recall ≥ 0,75 trên test (0,79).
 - **Giới hạn:** mới có một seed. Với độ lệch chuẩn giữa seed của Python (F1 khoảng 0,019), cần chạy thêm seed 43, 44 để báo cáo trung bình ± độ lệch chuẩn.
 
 ## 5. Việc tiếp theo
 
-- [ ] Chạy E2: `python ml/tfidf_baseline.py --data_path data/processed/java.parquet --language java` (CPU, vài phút).
-- [ ] Chạy thêm seed 43, 44 (cùng cấu hình) để ước lượng độ dao động.
-- [ ] Phân tích lỗi: xem 20 ca FP có điểm cao nhất và 20 ca FN, nhóm theo CWE.
+- [x] Chạy E2: `python ml/tfidf_baseline.py --data_path data/processed/java.parquet --language java` (đã hoàn tất và cập nhật bảng kết quả).
+- [ ] Chạy thêm seed 43, 44 (cùng cấu hình, trên Kaggle/Colab) để ước lượng độ dao động.
+- [ ] Phân tích lỗi: xem 20 ca FP có điểm cao nhất và 20 ca FN, nhóm theo CWE (làm cùng E6 ở Tuần 3).
 - [x] Bàn giao: `best_model` + `metrics_summary.json` đặt ở `checkpoints/unixcoder_best/java/`; AI Service tự đọc ngưỡng 0,43 từ `metrics_summary.json`.

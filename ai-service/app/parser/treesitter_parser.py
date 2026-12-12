@@ -69,10 +69,40 @@ def normalize_language_name(language: str) -> str:
     return _LANGUAGE_ALIASES[key]
 
 
+def normalize_language(language: str) -> str:
+    """Chuẩn hóa tên ngôn ngữ về 4 tên chuẩn schema (python/java/javascript/typescript), không ném lỗi nếu lạ."""
+    key = (language or "").strip().lower()
+    mapped = _LANGUAGE_ALIASES.get(key, key)
+    return "typescript" if mapped == "tsx" else mapped
+
+
 def detect_language(file_path: str | Path) -> str | None:
     """Nhận diện ngôn ngữ từ phần mở rộng file (.py, .java, .js, .jsx, .ts, .tsx)."""
     suffix = Path(file_path).suffix.lower()
     return _EXTENSION_TO_LANGUAGE.get(suffix)
+
+
+def language_from_path(file_path: str | Path) -> str | None:
+    """Nhận diện ngôn ngữ chuẩn 4 giá trị (gộp .tsx -> typescript) từ đường dẫn file."""
+    lang = detect_language(file_path)
+    return "typescript" if lang == "tsx" else lang
+
+
+def format_function_name(func: dict[str, Any]) -> str:
+    """Định dạng tên hiển thị của hàm: ``Class.method`` nếu thuộc class, ngược lại ``function_name``."""
+    name = str(func["function_name"])
+    cls = func.get("class_name")
+    return f"{cls}.{name}" if cls else name
+
+
+def innermost_function(functions: list[dict[str, Any]], line: int) -> dict[str, Any] | None:
+    """Hàm nhỏ nhất chứa dòng ``line`` (dùng để gắn phát hiện Semgrep vào đúng hàm)."""
+    best: dict[str, Any] | None = None
+    for f in functions:
+        if f["start_line"] <= line <= f["end_line"]:
+            if best is None or (f["end_line"] - f["start_line"]) < (best["end_line"] - best["start_line"]):
+                best = f
+    return best
 
 
 @lru_cache(maxsize=8)
@@ -341,7 +371,7 @@ def _walk_and_collect(
     return collected
 
 
-def extract_functions(source: str, language: str) -> list[dict[str, Any]]:
+def extract_functions(source: str, language: str, path: str = "") -> list[dict[str, Any]]:
     """Tách danh sách hàm từ mã nguồn 1 file cho Python, Java, JavaScript, TypeScript/TSX.
 
     Mỗi phần tử trả về gồm:
@@ -354,6 +384,8 @@ def extract_functions(source: str, language: str) -> list[dict[str, Any]]:
     - language (str)
     """
     canonical_lang = normalize_language_name(language)
+    if canonical_lang == "typescript" and path.lower().endswith(".tsx"):
+        canonical_lang = "tsx"
     if not isinstance(source, str) or not source.strip():
         return []
 
