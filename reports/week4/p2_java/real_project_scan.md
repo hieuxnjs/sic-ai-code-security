@@ -51,14 +51,13 @@ Chạy Semgrep trên toàn bộ source tree của WebGoat, sắp xếp cảnh b�
 
 ## 4. Trạng thái seed 43/44
 
-Không thể chạy thêm seed 43/44 trên máy hiện tại:
+Seed 43/44 đã chạy trên Kaggle với cùng cấu hình seed 42:
 
-- `.venv` chưa cài `torch`; `python3` hệ thống cũng không có PyTorch.
-- Không có GPU NVIDIA khả dụng.
-- Không có checkpoint `best_model` Java trong workspace.
-- Disk còn khoảng 4 GB, không đủ cho một lần cài/đào tạo nặng không có GPU.
+- Seed 43: ngưỡng val `0.40`, test P/R/F1 `0.3616 / 0.8509 / 0.5075`, ROC-AUC `0.6231`, PR-AUC `0.4197`.
+- Seed 44: ngưỡng val `0.07`, test P/R/F1 `0.3987 / 0.9364 / 0.5593`, ROC-AUC `0.7428`, PR-AUC `0.5978`.
+- Trung bình ± độ lệch chuẩn mẫu (`ddof=1`, 3 seed): P `0.4052 ± 0.0471`, R `0.8597 ± 0.0727`, F1 `0.5483 ± 0.0366`, ROC-AUC `0.7002 ± 0.0669`, PR-AUC `0.5404 ± 0.1046`.
 
-Vì vậy chưa có số trung bình ± độ lệch chuẩn giữa seed 42/43/44. Không thay đổi model card hoặc kết quả seed 42 để tránh báo cáo số liệu giả.
+Máy local ban đầu không có PyTorch/GPU/checkpoint nên không chạy được; Kaggle đã hoàn tất hai seed này.
 
 ## 5. Quét model trên Kaggle — Top-20 cảnh báo điểm cao nhất
 
