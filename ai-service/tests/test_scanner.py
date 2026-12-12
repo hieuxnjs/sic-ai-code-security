@@ -203,3 +203,25 @@ def test_scan_cancel_marks_job_cancelled(monkeypatch):
     assert cancel_resp.status_code == 200
     assert cancel_resp.json()["status"] == "cancelled"
     gate.set()
+
+
+def test_ensemble_two_tier_e6_thresholds():
+    from app.scanner import ensemble
+
+    funcs = [
+        {"function_name": "high_fn", "start_line": 1, "end_line": 3, "code_hash": "h_high"},
+        {"function_name": "med_fn", "start_line": 5, "end_line": 7, "code_hash": "h_med"},
+        {"function_name": "low_fn", "start_line": 9, "end_line": 11, "code_hash": "h_low"},
+    ]
+    hits = [
+        SemgrepHit(path="a.py", start_line=2, end_line=2, rule_id="py-sqli", message="sqli", severity="WARNING", cwe="CWE-89"),
+    ]
+    probs = {"h_high": 0.72, "h_med": 0.10, "h_low": 0.04}
+    findings = ensemble.combine("a.py", funcs, hits, probs, threshold=0.05)
+
+    by_fn = {f["function"]: f for f in findings}
+    assert "high_fn" in by_fn and by_fn["high_fn"]["source"] == "model+semgrep"
+    assert "[HIGH/CRITICAL]" in by_fn["high_fn"]["message"]
+    assert "med_fn" in by_fn and by_fn["med_fn"]["source"] == "model"
+    assert "[MEDIUM/REVIEW]" in by_fn["med_fn"]["message"]
+    assert "low_fn" not in by_fn

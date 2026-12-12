@@ -134,18 +134,18 @@
 | **Java** | **E3** | `UniXcoder` riêng Java, seed 42 *(Báo cáo p2)* | 0.43 | **0.4552** | 0.7917 | **0.5781** | 0.7347 | 0.6037 |
 | **Java** | **E4** | `UniXcoder` chung 3 ngôn ngữ | 0.05 | 0.4385 | 0.8289 | 0.5736 | **0.7406** | **0.6054** |
 | **Java** | **E5** | `CodeBERT` chung 3 ngôn ngữ | 0.05 | 0.4351 | 0.8596 | 0.5777 | 0.7252 | 0.5901 |
-| **JavaScript** | **E1** | Semgrep / ESLint | — | [PENDING] | [PENDING] | [PENDING] | — | — |
-| **JavaScript** *(n=911)* | **E2** | TF-IDF + Random Forest *(bản 11,757 mẫu)* | 0.14 | [PENDING] | [PENDING] | [PENDING] | 0.5612 | 0.4499 |
+| **JavaScript** *(n=1,176, E1/E2)* | **E1** | Semgrep *(offline)* \| ESLint security *(Báo cáo p3)* | — | 0.522 \| 0.441 | 0.078 \| 0.243 | 0.136 \| 0.313 | — | — |
+| **JavaScript** *(n=911)* | **E2** | TF-IDF + Random Forest *(bản 11,757 mẫu)* | 0.14 | *(chỉ có tổng JS/TS: 0.3995)* | *(0.9740)* | *(0.5666)* | 0.5612 | 0.4499 |
 | **JavaScript** *(n=1,702)* | **E3** | `UniXcoder` riêng JS/TS *(Báo cáo p3, bản 11,299)* | 0.36 | 0.340 | 0.660 | 0.449 | 0.483 | 0.358 |
 | **JavaScript** *(n=911)* | **E4** | `UniXcoder` chung 3 ngôn ngữ *(bản 11,757 mẫu)* | 0.05 | **0.4518** | 0.8489 | 0.5897 | **0.6213** | **0.5053** |
 | **JavaScript** *(n=911)* | **E5** | `CodeBERT` chung 3 ngôn ngữ *(bản 11,757 mẫu)* | 0.05 | 0.4414 | **0.8901** | **0.5902** | 0.6059 | 0.4848 |
-| **TypeScript** | **E1** | Semgrep / ESLint | — | [PENDING] | [PENDING] | [PENDING] | — | — |
-| **TypeScript** *(n=265)* | **E2** | TF-IDF + Random Forest *(bản 11,757 mẫu)* | 0.14 | [PENDING] | [PENDING] | [PENDING] | 0.5220 | 0.3797 |
+| **TypeScript** *(n=1,176, E1/E2)* | **E1** | Semgrep *(offline)* \| ESLint security *(Báo cáo p3)* | — | *(R JS=0.082/0.245; R TS=0.062/0.237)* | 0.062 \| 0.237 | — | — | — |
+| **TypeScript** *(n=265)* | **E2** | TF-IDF + Random Forest *(bản 11,757 mẫu)* | 0.14 | *(tổng JS/TS: 0.3995)* | *(0.9740)* | *(0.5666)* | 0.5220 | 0.3797 |
 | **TypeScript** *(n=311)* | **E3** | `UniXcoder` riêng JS/TS *(Báo cáo p3, bản 11,299)* | 0.36 | 0.241 | 0.695 | 0.358 | 0.593 | 0.280 |
 | **TypeScript** *(n=265)* | **E4** | `UniXcoder` chung 3 ngôn ngữ *(bản 11,757 mẫu)* | 0.05 | **0.3902** | **0.8247** | **0.5298** | **0.5788** | **0.4483** |
 | **TypeScript** *(n=265)* | **E5** | `CodeBERT` chung 3 ngôn ngữ *(bản 11,757 mẫu)* | 0.05 | 0.3869 | 0.7938 | 0.5203 | 0.5744 | 0.4437 |
 
-> **Ghi chú minh bạch về tập dữ liệu JS/TS:** Trong bảng trên, kết quả **E3** của JS/TS được trích từ `reports/week2/p3_js/experiment_log.md` (chạy trên phiên bản làm sạch `11,299` mẫu, `test = 2,013` gồm `1,702` JS và `311` TS). Trong khi đó, **E2, E4 và E5** cho JS/TS chạy trên phiên bản nâng cấp `p3_js_ts.parquet` (`11,757` mẫu, `test = 1,176` gồm `911` JS và `265` TS, đã lọc thêm `1,010` mã băm xung đột nhãn). Các ô đánh dấu `[PENDING]` là các chỉ số riêng lẻ chưa được xuất tách biệt trong báo cáo gốc.
+> **Ghi chú minh bạch về tập dữ liệu JS/TS:** Trong bảng trên, kết quả **E3** của JS/TS được trích từ `reports/week2/p3_js/experiment_log.md` (chạy trên phiên bản làm sạch `11,299` mẫu, `test = 2,013` gồm `1,702` JS và `311` TS). Trong khi đó, **E1** trích từ `reports/week1/p3_js/data_and_baseline.md` (tổng test JS/TS `n = 1,176` — riêng JS/TS có chỉ số Recall tách biệt), và **E2, E4, E5** cho JS/TS chạy trên phiên bản nâng cấp `p3_js_ts.parquet` (`11,757` mẫu, `test = 1,176` gồm `911` JS và `265` TS, đã lọc thêm `1,010` mã băm xung đột nhãn).
 
 ---
 

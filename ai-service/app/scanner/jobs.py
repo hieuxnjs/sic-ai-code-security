@@ -203,7 +203,18 @@ class ScanManager:
                         h = f["code_hash"]
                         probs[h] = p
                         self.cache.put(lang, h, p)
-            merged.extend(ensemble.combine(path, funcs, hits_by_file.get(path, []), probs, predictor.threshold_for(lang)))
+            merged.extend(
+                ensemble.combine(
+                    path,
+                    funcs,
+                    hits_by_file.get(path, []),
+                    probs,
+                    predictor.threshold_for(lang),
+                    high_model_threshold=settings.ensemble_high_model_threshold,
+                    fusion_weight=settings.ensemble_fusion_weight,
+                    fusion_threshold=settings.ensemble_fusion_threshold,
+                )
+            )
             job.done += 1
         job.findings = merged
         mark("model")

@@ -44,9 +44,9 @@ class Settings:
     model_checkpoint_dir: Path = field(
         default_factory=lambda: _resolve(os.getenv("MODEL_CHECKPOINT_DIR", "../checkpoints/unixcoder_best"))
     )
-    model_threshold: float = float(os.getenv("MODEL_THRESHOLD_DEFAULT", "0.46"))
+    model_threshold: float = float(os.getenv("MODEL_THRESHOLD_DEFAULT", "0.05"))
     # Ngưỡng riêng từng ngôn ngữ, ví dụ "python=0.46,java=0.43". Không đặt thì đọc metrics_summary.json
-    # trong thư mục checkpoint của ngôn ngữ đó, cuối cùng mới dùng MODEL_THRESHOLD_DEFAULT.
+    # trong thư mục checkpoint của ngôn ngữ đó, cuối cùng mới dùng MODEL_THRESHOLD_DEFAULT (E4 FP32 = 0.05).
     model_thresholds: dict = field(
         default_factory=lambda: {
             k.strip().lower(): float(v)
@@ -55,7 +55,14 @@ class Settings:
     )
     model_max_length: int = int(os.getenv("MODEL_MAX_LENGTH", "512"))
     model_long_code_strategy: str = os.getenv("MODEL_LONG_CODE_STRATEGY", "head_tail")
+    model_quantization: str = os.getenv("MODEL_QUANTIZATION", "fp32")  # giữ FP32 theo benchmark Tuần 3
     model_enabled: bool = os.getenv("MODEL_ENABLED", "1") not in {"0", "false", "False"}
+    # Cấu hình Hybrid Ensemble 2 tầng từ thí nghiệm E6:
+    # - Tầng HIGH/CRITICAL (E6b_and): Semgrep hit VÀ ai_prob >= 0.70 (Precision 89.09%)
+    # - Tầng MEDIUM/REVIEW (E6c_fusion): ai_prob + 0.1 * semgrep_score >= 0.09 (Recall 81.52%, PR-AUC 0.5391)
+    ensemble_high_model_threshold: float = float(os.getenv("ENSEMBLE_HIGH_MODEL_THRESHOLD", "0.70"))
+    ensemble_fusion_weight: float = float(os.getenv("ENSEMBLE_FUSION_WEIGHT", "0.1"))
+    ensemble_fusion_threshold: float = float(os.getenv("ENSEMBLE_FUSION_THRESHOLD", "0.09"))
     # Số phát hiện (điểm cao nhất, có mô hình tham gia) được tính XAI che-từng-dòng; 0 = tắt
     xai_top_n: int = int(os.getenv("XAI_TOP_N", "5"))
 

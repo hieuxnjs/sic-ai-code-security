@@ -65,8 +65,15 @@ def combine(
     hits: list[SemgrepHit],
     model_probs: Optional[dict[str, float]],
     threshold: float,
+    high_model_threshold: float = 0.70,
+    fusion_weight: float = 0.1,
+    fusion_threshold: float = 0.09,
 ) -> list[dict]:
-    """``model_probs``: map mã băm hàm -> xác suất có lỗi (None nếu chưa có mô hình)."""
+    """Gộp kết quả Semgrep + mô hình theo cấu hình Hybrid Ensemble 2 tầng (E6):
+    - Tầng HIGH/CRITICAL (E6b_and): Semgrep hit VÀ `ai_prob >= high_model_threshold` (0.70).
+    - Tầng MEDIUM/REVIEW (E6c_fusion): Semgrep hit HOẶC `fusion_score = ai_prob + 0.1 * semgrep_score >= 0.09`
+      (nếu checkpoint riêng ngôn ngữ có `threshold > fusion_threshold`, giữ `max(threshold, fusion_threshold)`).
+    """
     by_func: dict[Optional[int], list[SemgrepHit]] = {}
     index = {id(f): i for i, f in enumerate(functions)}
     for h in hits:
@@ -82,31 +89,41 @@ def combine(
                      list(range(h.start_line, h.end_line + 1)), f"[{h.rule_id}] {h.message}")
         )
 
+    effective_model_thr = max(threshold, fusion_threshold) if threshold <= 0.05 else threshold
+
     for i, f in enumerate(functions):
         f_hits = by_func.get(i, [])
         p = model_probs.get(f["code_hash"]) if model_probs is not None else None
-        model_flag = p is not None and p >= threshold
+        sem_score = max((h.score for h in f_hits), default=0.0)
+        fusion_score = (p if p is not None else 0.0) + fusion_weight * sem_score
+
+        high_tier = bool(f_hits and p is not None and p >= high_model_threshold)
+        model_flag = p is not None and (p >= effective_model_thr or fusion_score >= fusion_threshold)
         if not f_hits and not model_flag:
             continue
 
         lines: list[int] = []
         for h in f_hits:
             lines.extend(range(h.start_line, h.end_line + 1))
-        sem_score = max((h.score for h in f_hits), default=0.0)
         cwe = next((h.cwe for h in sorted(f_hits, key=lambda x: -x.score) if h.cwe), None)
         msgs = [f"[{h.rule_id}] {h.message}" for h in f_hits]
         display_name = format_function_name(f)
 
-        if f_hits and model_flag:
-            ms = calibrate_model_score(p, threshold)
-            score, source = min(1.0, max(sem_score, ms) + 0.1), "model+semgrep"
-            msgs.append(f"Mô hình cũng đánh giá hàm này có khả năng chứa lỗ hổng (xác suất {p:.2f}).")
+        if high_tier or (f_hits and model_flag):
+            ms = calibrate_model_score(p, effective_model_thr)
+            score = min(1.0, max(sem_score, ms) + (0.15 if high_tier else 0.10))
+            source = "model+semgrep"
+            tier_label = "HIGH/CRITICAL" if high_tier else "MEDIUM/REVIEW"
+            msgs.append(
+                f"[{tier_label}] Mô hình cũng đánh giá hàm này có khả năng chứa lỗ hổng (xác suất {p:.2f})."
+            )
         elif f_hits:
             score, source = sem_score, "semgrep"
         else:
-            score, source = calibrate_model_score(p, threshold), "model"
+            score, source = calibrate_model_score(p, effective_model_thr), "model"
             msgs.append(
-                f"Mô hình đánh giá hàm '{display_name}' có khả năng chứa lỗ hổng (xác suất {p:.2f}, ngưỡng {threshold:.2f})."
+                f"[MEDIUM/REVIEW] Mô hình đánh giá hàm '{display_name}' có khả năng chứa lỗ hổng "
+                f"(xác suất {p:.2f}, ngưỡng {effective_model_thr:.2f})."
             )
             lines = [f["start_line"]]  # TODO(XAI): thay bằng explain_lines() khi có
 
