@@ -86,10 +86,16 @@ Phương pháp đang chạy trong `ai-service/app/model/predictor.py` (`explain_
 
 ## 5. Thí nghiệm E7 — Đối chứng LLM Zero-shot (`ml/llm_zero_shot.py`)
 
-> **Trạng thái:** `[PENDING]` — Hiện máy local chưa có file `data/processed/all_3langs_split.parquet` (3 file nguồn `python.parquet`, `java.parquet` chưa tải về local) để chạy `ml/llm_zero_shot.py --n 150`. Khung đối chiếu dưới đây đã sẵn sàng điền số liệu thật ngay khi có file trên máy.
+- **Thiết lập:** Lấy mẫu phân tầng `n = 150` hàm từ tập `test` của `all_3langs_split.parquet` (`55` có lỗi / `95` an toàn; `SEED = 42`), gọi `gemini-2.5-flash` ở chế độ zero-shot (đã lọc chuỗi giống bí mật qua `redact_secrets`), lưu kết quả tại `outputs/e7_multilang/`.
+- **Kết quả E7 (`n_answered = 150`, `n_errors = 0`):** `Precision = 0.6190`, `Recall = 0.2364`, `F1 = 0.3421`, `ROC-AUC = 0.6191`, `PR-AUC = 0.4977` | Confusion Matrix: `TN = 87, FP = 8, FN = 42, TP = 13` | Độ trễ: `mean = 0.61s` (`610 ms/hàm`), `p95 = 0.83s` (`830 ms/hàm`).
 
-| Phương pháp | Precision | Recall | F1 | Độ trễ / hàm | Chi phí API | Chạy Offline | Bảo mật mã nguồn |
-|---|---:|---:|---:|---:|---|---|---|
-| **E4 UniXcoder (CPU FP32)** | 0.4239 | 0.8542 | 0.5667 | ~257 ms | 0 đ | Có (100% Local) | Tuyệt đối (không rời máy) |
-| **E6 Hybrid (`E6c_fusion` \| `E6b_and`)** | 0.4292 \| **0.8909** | 0.8152 \| 0.0736 | 0.5623 \| 0.1360 | ~260 ms | 0 đ | Có (100% Local) | Tuyệt đối (không rời máy) |
-| **E7 LLM Zero-shot (`gemini-2.5-flash`, n=150)** | `[PENDING]` | `[PENDING]` | `[PENDING]` | `[PENDING]` | Có (theo token/rate limit) | Không | Phải gửi code lên cloud (đã lọc chuỗi bí mật) |
+| Phương pháp | Precision | Recall | F1 | ROC-AUC | PR-AUC | Độ trễ / hàm | Chi phí API | Chạy Offline | Bảo mật mã nguồn |
+|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| **E4 UniXcoder (CPU FP32)** *(toàn test, n=3,629)* | 0.4239 | **0.8542** | **0.5667** | 0.6615 | 0.5192 | **~257 ms** | 0 đ | Có (100% Local) | Tuyệt đối (không rời máy) |
+| **E6 Hybrid (`E6c_fusion` \| `E6b_and`)** *(n=3,629)* | 0.4292 \| **0.8909** | 0.8152 \| 0.0736 | 0.5623 \| 0.1360 | **0.6633** | **0.5391** | **~260 ms** | 0 đ | Có (100% Local) | Tuyệt đối (không rời máy) |
+| **E7 LLM Zero-shot (`gemini-2.5-flash`, n=150)** | 0.6190 | 0.2364 | 0.3421 | 0.6191 | 0.4977 | 610 ms *(p95: 830 ms)* | Có (token & rate limit) | Không | Phải gửi code lên cloud (đã lọc chuỗi bí mật) |
+
+### Nhận xét so sánh (Trả lời câu hỏi *"Khác gì dán code vào ChatGPT?"*)
+1. **Độ phủ & F1 vượt trội ở mô hình cục bộ:** LLM zero-shot khá dè dặt (Precision `0.6190`) nhưng **bỏ sót tới 76.4% lỗ hổng thật** (`Recall = 0.2364`, `FN = 42/55`, `F1 = 0.3421`), thấp hơn hẳn **E4** (`Recall = 0.8542`, `F1 = 0.5667`) và **E6 Hybrid** (`Recall = 0.8152`, `F1 = 0.5623`, `PR-AUC = 0.5391`). Ở tầng độ tin cậy cao `E6b_and`, Precision cũng vượt xa LLM (`89.09%` vs `61.90%`).
+2. **Độ trễ, chi phí & giới hạn quét toàn project:** LLM tốn `~610 ms/hàm` (gấp ~2.4× CPU FP32) và chịu giới hạn *rate limit* (~15 request/phút ở gói miễn phí, 150 hàm mất ~13 phút), không khả thi để quét nền cả workspace hàng trăm hàm.
+3. **Bảo mật mã nguồn:** E4/E6 chạy **100% local**, không gửi mã nguồn doanh nghiệp ra ngoài; LLM API chỉ nên dùng **on-demand** cho 1 hàm khi lập trình viên chủ động bấm `/explain`, `/tests`, `/performance` (sau khi đã lọc chuỗi bí mật).
