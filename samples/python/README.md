@@ -2,6 +2,7 @@
 
 - `vulnerable_app.py`: 6 hàm **cố ý có lỗi** (kèm hàm an toàn tương ứng để so sánh) và 1 hàm dùng `eval`.
 - `helpers.py`: file an toàn, không được gạch chân.
+- `pricing.py`: hàm nghiệp vụ để demo **Sinh unit test** (`apply_discount` vi phạm quy tắc trong `samples/.assistant/rules.md`, test sẽ báo FAIL) và **Gợi ý tối ưu** (`find_duplicates` O(n²)).
 
 | Hàm | Lỗi | CWE |
 |---|---|---|

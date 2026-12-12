@@ -71,3 +71,6 @@ Thumbs.db
 .idea/
 *.swp
 *.swo
+
+# Báo cáo quét do plugin tạo (SIC: Xuất báo cáo quét)
+.sic/

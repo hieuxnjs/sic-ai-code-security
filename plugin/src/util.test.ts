@@ -2,6 +2,7 @@ import * as assert from "assert";
 import type { ExplainResult, Finding, TestsResult } from "./api";
 import { findFunctionAt, listFunctions } from "./functions";
 import { escapeHtml, pageHtml, renderExplain, renderTests } from "./render";
+import { buildReportMarkdown, mergeFileFindings, reportBaseName, statusText, summarizeHealth } from "./report";
 import { buildTree, countByLevel, filterAndSort, sourceLabel } from "./treeModel";
 import { chunk, languageForPath, levelForScore, normalizePath } from "./util";
 
@@ -145,5 +146,58 @@ const trHtml = renderTests(tr);
 assert.ok(trHtml.includes("1/2 đạt"));
 assert.ok(trHtml.includes("assert 1 &lt; 2"));
 assert.ok(trHtml.includes("badge fail"));
+
+// ---- report ----
+const hFull = summarizeHealth({
+  status: "ok",
+  model_loaded: true,
+  semgrep_available: true,
+  llm_configured: true,
+  llm_provider: "gemini",
+  sandbox_available: false,
+  model_thresholds: { python: 0.46, java: 0.43 },
+});
+assert.ok(hFull.line.includes("python (ngưỡng 0.46)"));
+assert.ok(hFull.line.includes("LLM: gemini"));
+assert.strictEqual(hFull.warnings.length, 1); // chỉ thiếu sandbox
+assert.ok(hFull.warnings[0].includes("Sandbox"));
+const hNoModel = summarizeHealth({ status: "ok", model_loaded: false, semgrep_available: true, llm_configured: false });
+assert.ok(hNoModel.line.includes("Mô hình: chưa nạp"));
+assert.strictEqual(hNoModel.warnings.length, 2);
+assert.deepStrictEqual(summarizeHealth({ status: "ok" }).warnings, []); // mock server
+
+const rf = [
+  mk("a.py", 1, 0.9, { source: "model+semgrep", message: "SQL | nối chuỗi" }),
+  mk("a.py", 20, 0.6, { source: "model" }),
+  mk("b.py", 5, 0.3, { source: "semgrep" }),
+];
+assert.strictEqual(statusText(false, rf, 0.5), "$(debug-disconnect) SIC: chưa kết nối");
+assert.strictEqual(statusText(true, [], 0.5), "$(shield) SIC");
+assert.strictEqual(statusText(true, rf, 0.5), "$(shield) SIC: 1 cao · 1 TB · 0 thấp");
+
+const merged = mergeFileFindings(rf, "./a.py", [mk("a.py", 40, 0.7)]);
+assert.strictEqual(merged.length, 2);
+assert.ok(merged.some((f) => f.file === "b.py"));
+assert.ok(merged.some((f) => f.start_line === 40));
+
+assert.strictEqual(reportBaseName(new Date(2026, 11, 2, 8, 5, 9)), "scan-report-20261202-080509");
+const md = buildReportMarkdown(rf, {
+  workspace: "samples",
+  serviceUrl: "http://localhost:8000",
+  startedAt: new Date(2026, 11, 12, 20, 0, 0),
+  durationMs: 4200,
+  scannedFiles: 3,
+  skippedFiles: 1,
+  functions: 12,
+  cancelled: false,
+  timingsMs: { parse: 100, model: 2500 },
+  minScore: 0.5,
+});
+assert.ok(md.includes("| Số phát hiện | 2 |"));
+assert.ok(md.includes("| Nguồn: Cả hai | 1 |"));
+assert.ok(md.includes("model 2.5 s"));
+assert.ok(md.includes("SQL \\| nối chuỗi")); // ký tự | được thoát trong bảng
+assert.ok(!md.includes("b.py")); // dưới ngưỡng 0.5
+assert.ok(md.includes("## Top 2 phát hiện"));
 
 console.log("util tests OK");

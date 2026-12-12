@@ -1,6 +1,7 @@
 // Toàn bộ phần phụ thuộc vào hợp đồng API (docs/openapi/openapi.yaml) nằm trong file này.
 // Khi OpenAPI v1.0 được chốt, chỉ cần chỉnh kiểu dữ liệu và các hàm bên dưới.
 import * as vscode from "vscode";
+import type { HealthInfo } from "./report";
 
 export interface ScanFile {
   path: string; // đường dẫn tương đối so với workspace, dùng "/"
@@ -26,6 +27,8 @@ export interface ScanStatus {
   progress?: { done: number; total: number };
   findings?: Finding[];
   error?: string;
+  functions?: number; // số hàm đã tách được trong lô
+  timings_ms?: Record<string, number>; // thời gian từng pha: parse, semgrep, model, xai
 }
 
 // ---- Lệnh theo yêu cầu (LLM): /explain, /tests, /performance ----
@@ -166,7 +169,7 @@ export function describeError(e: unknown): string {
   return String(e);
 }
 
-export const health = () => request<{ status?: string }>("GET", "/health");
+export const health = (timeoutMs = 10000) => request<HealthInfo>("GET", "/health", undefined, timeoutMs);
 
 export const startScan = (files: ScanFile[]) =>
   request<{ scan_id: string }>("POST", "/scan", { files });
