@@ -18,5 +18,3 @@ python ml/train.py --data_path data/processed/p3_js_ts.parquet --language js_ts 
 ```
 
 Không commit parquet, `outputs/` hay checkpoint. Kết quả ghi vào `reports/week1/p3_js/data_and_baseline.md` và `reports/week2/p3_js/`.
-
-Lịch sử: bản dữ liệu đầu tiên (11.299 hàm, chia 70/15/15) tạo bằng `build_js_dataset.py`, đã xóa khỏi thư mục này; xem lại ở commit `6230969` nếu cần tái lập E3 cũ trong `reports/week2/p3_js/experiment_log.md`.

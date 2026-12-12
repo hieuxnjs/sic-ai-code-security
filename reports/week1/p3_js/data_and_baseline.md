@@ -6,8 +6,7 @@
 
 - Bộ dữ liệu JS/TS chính thức có **11.757 hàm** (4.190 có lỗi, 35,6%), tạo bằng `data/scripts/p3_js/clean_and_split_jsts.py`, chia train/val/test 80/10/10 **theo project**, không project nào nằm ở hai tập.
 - **E1 (luật)** bỏ sót phần lớn lỗi: Semgrep (bộ luật của sản phẩm) Recall 0,078; ESLint security Recall 0,243; gộp cả hai Recall 0,286 với Precision 0,451 trên test.
-- **E2 (TF-IDF + Random Forest)** chỉ đạt Recall ≥ 0,75 khi hạ ngưỡng xuống 0,20, gần như gắn nhãn "có lỗi" cho mọi hàm; ROC-AUC 0,563, PR-AUC 0,446 so với mức ngẫu nhiên 0,392. Đây là mức nền mà E3/E4 phải vượt.
-- Bộ này thay cho bản 11.299 hàm (`build_js_dataset.py`) đã dùng trong nhật ký tuần 2; E3 cũ vì vậy không so trực tiếp được với E1, E2 ở đây.
+- **E2 (TF-IDF + Random Forest)** chỉ đạt Recall ≥ 0,75 khi hạ ngưỡng xuống 0,20, gần như gắn nhãn "có lỗi" cho mọi hàm; ROC-AUC 0,563, PR-AUC 0,446 so với mức ngẫu nhiên 0,392. Đây là mức nền mà E4 đa ngôn ngữ (hoặc E3 chạy lại) phải vượt.
 
 ## 2. Quy trình làm sạch
 
