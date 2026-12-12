@@ -14,7 +14,7 @@ ai-service/
 │   │   ├── health.py     # GET /health
 │   │   ├── scan.py       # POST /scan, GET /scan/{id}, DELETE /scan/{id}, POST /parse (debug)
 │   │   └── assist.py     # POST /explain, /tests/analyze, /tests, /performance
-│   ├── parser/functions.py      # [Người 2] extract_functions(source, language) bằng tree-sitter
+│   ├── parser/treesitter_parser.py      # [Người 2] extract_functions(source, language) bằng tree-sitter
 │   ├── scanner/semgrep_runner.py# [Người 2] chạy Semgrep CLI trên lô file
 │   ├── scanner/ensemble.py      # [Người 2] gộp Semgrep + mô hình, quy đổi điểm theo ngưỡng
 │   ├── scanner/jobs.py          # [Người 2] job nền 2 đợt, tiến độ, hủy, cache theo mã băm hàm
