@@ -64,10 +64,17 @@ class Settings:
     max_files_per_scan: int = int(os.getenv("MAX_FILES_PER_SCAN", "500"))
     max_file_bytes: int = int(os.getenv("MAX_FILE_BYTES", str(400 * 1024)))
 
-    # LLM (dùng cho /explain, /tests, /performance — chưa triển khai)
-    llm_provider: str = os.getenv("LLM_PROVIDER", "gemini")
+    # LLM (OpenAI-compatible chat completions)
+    llm_provider: str = os.getenv("LLM_PROVIDER", "openai-compatible")
     llm_api_key: str = os.getenv("LLM_API_KEY", "")
-    llm_model_name: str = os.getenv("LLM_MODEL_NAME", "")
+    llm_base_url: str = os.getenv("LLM_BASE_URL", "https://api.openai.com/v1").rstrip("/")
+    llm_model_name: str = os.getenv("LLM_MODEL_NAME", "gpt-4o-mini")
+    llm_timeout_seconds: int = int(os.getenv("LLM_TIMEOUT_SECONDS", "60"))
+
+    # Sandbox chỉ gọi Docker CLI trên host; không mount Docker socket vào AI Service.
+    sandbox_image: str = os.getenv("SANDBOX_IMAGE", "sic-python-sandbox:latest")
+    sandbox_timeout_seconds: int = int(os.getenv("SANDBOX_TIMEOUT_SECONDS", "10"))
+    sandbox_memory_limit: str = os.getenv("SANDBOX_MEMORY_LIMIT", "256m")
 
 
 settings = Settings()

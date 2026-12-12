@@ -13,14 +13,14 @@ ai-service/
 │   ├── routers/
 │   │   ├── health.py     # GET /health
 │   │   ├── scan.py       # POST /scan, GET /scan/{id}, DELETE /scan/{id}, POST /parse (debug)
-│   │   └── assist.py     # POST /explain, /tests, /performance (hiện trả 503 — Người 3 làm tuần 3)
+│   │   └── assist.py     # POST /explain, /tests, /performance
 │   ├── parser/functions.py      # [Người 2] extract_functions(source, language) bằng tree-sitter
 │   ├── scanner/semgrep_runner.py# [Người 2] chạy Semgrep CLI trên lô file
 │   ├── scanner/ensemble.py      # [Người 2] gộp Semgrep + mô hình, quy đổi điểm theo ngưỡng
 │   ├── scanner/jobs.py          # [Người 2] job nền 2 đợt, tiến độ, hủy, cache theo mã băm hàm
 │   ├── model/predictor.py       # [Người 4] predict(code, language) bọc checkpoint UniXcoder (CPU)
-│   ├── llm/              # [Người 3] LLM client, prompt, lọc chuỗi bí mật (chưa có)
-│   └── sandbox/          # [Người 3] Docker sandbox chạy unit test (chưa có)
+│   ├── llm/              # [Người 3] OpenAI-compatible client, prompt, lọc chuỗi bí mật
+│   └── sandbox/          # [Người 3] Docker sandbox runner
 └── tests/                # pytest: test_parser.py, test_api.py
 ```
 
@@ -36,6 +36,22 @@ pytest -q ai-service/tests
 ```
 
 > Semgrep không chạy trên Windows thuần. Trên Windows hãy dùng WSL hoặc Docker (bên dưới).
+
+## LLM theo yêu cầu và Docker sandbox
+
+1. Copy `.env.example` thành `.env`, sau đó cấu hình `LLM_BASE_URL`, `LLM_API_KEY` và `LLM_MODEL_NAME`.
+   Endpoint phải dùng HTTPS; HTTP chỉ được phép cho endpoint localhost. Không commit `.env`.
+2. `/explain` và `/performance` gửi riêng hàm đã lọc secret tới API tương thích OpenAI Chat Completions.
+   `/tests` hiện hỗ trợ Python: gọi LLM hai bước để tạo giả định và test, rồi chạy test trong Docker.
+3. Nếu AI Service chạy trực tiếp trên host, cài Docker Desktop và build image sandbox từ thư mục gốc repo:
+
+   ```bat
+   docker build -t sic-python-sandbox:latest -f ai-service/sandbox/Dockerfile ai-service/sandbox
+   ```
+
+4. Chạy AI Service trên host để có thể gọi Docker CLI. Khi chạy qua `docker compose`, sandbox không được cấp quyền Docker API/socket và endpoint `/tests` sẽ báo 503 thay vì chạy code trên host.
+
+Sandbox chạy với network tắt, filesystem chỉ đọc, user không đặc quyền, giới hạn RAM/CPU/PID và timeout. Không mount workspace hoặc Docker socket vào container sandbox.
 
 ## Chạy bằng Docker
 

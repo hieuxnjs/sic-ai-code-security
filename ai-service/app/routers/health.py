@@ -20,5 +20,11 @@ def health() -> HealthResponse:
         model_path=paths[0] if paths else None,
         model_error=predictor.last_error,
         semgrep_available=semgrep_available(),
-        llm_configured=bool(settings.llm_api_key and settings.llm_api_key != "your_api_key_here"),
+        llm_configured=bool(
+            settings.llm_provider == "openai-compatible"
+            and settings.llm_api_key
+            and settings.llm_api_key != "your_api_key_here"
+            and settings.llm_base_url
+            and settings.llm_model_name
+        ),
     )

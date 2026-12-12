@@ -5,7 +5,7 @@ Giữ khớp với plugin/src/api.ts. Sau khi đóng băng v1.0 chỉ THÊM trư
 
 from __future__ import annotations
 
-from typing import Literal, Optional
+from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, Field
 
@@ -78,11 +78,57 @@ class ParseRequest(BaseModel):
     path: str = ""
 
 
-# ---- Lệnh theo yêu cầu (LLM) — khớp đề xuất trong plugin/src/api.ts, chờ chốt ở họp 14/12 ----
+# ---- Lệnh theo yêu cầu (LLM) — response schema khớp plugin/src/api.ts ----
 
 
 class LlmRequest(BaseModel):
-    language: str
-    function_name: str
-    code: str
+    language: Language
+    function_name: str = Field(min_length=1, max_length=256)
+    code: str = Field(min_length=1, max_length=20000)
     finding: Optional[Finding] = None
+    file_content: Optional[str] = Field(default=None, max_length=200000)
+
+
+class ExplainResult(BaseModel):
+    function: str
+    cwe: Optional[str] = None
+    risk: Literal["high", "medium", "low"]
+    explanation: str
+    fix_example: Optional[str] = None
+
+
+class TestInput(BaseModel):
+    name: str
+    type: str
+    example: Optional[Any] = None
+
+
+class TestAssumptions(BaseModel):
+    inputs: list[TestInput] = Field(default_factory=list)
+    mocks: list[str] = Field(default_factory=list)
+    notes: Optional[str] = None
+
+
+class TestRunResult(BaseModel):
+    total: int
+    passed: int
+    failed: int
+    duration_ms: int
+    output: str
+
+
+class TestsResult(BaseModel):
+    function: str
+    assumptions: TestAssumptions
+    test_code: str
+    run_result: TestRunResult
+
+
+class PerformanceSuggestion(BaseModel):
+    title: str
+    detail: str
+
+
+class PerformanceResult(BaseModel):
+    function: str
+    suggestions: list[PerformanceSuggestion] = Field(default_factory=list)

@@ -39,7 +39,14 @@ def test_unknown_scan_id():
     assert client.delete("/scan/khongco").status_code == 404
 
 
-def test_assist_returns_503_until_implemented():
+def test_assist_reports_unconfigured_provider(monkeypatch):
+    from app.llm.client import LlmError
+    from app.routers import assist
+
+    def unavailable(*_args):
+        raise LlmError(503, "Chưa cấu hình LLM_API_KEY trong ai-service/.env.")
+
+    monkeypatch.setattr(assist, "chat_json", unavailable)
     r = client.post("/explain", json={"language": "python", "function_name": "f", "code": "def f(): pass"})
     assert r.status_code == 503
 

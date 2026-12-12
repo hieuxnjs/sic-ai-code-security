@@ -126,7 +126,7 @@ paths:
     post:
       tags:
       - assist
-      summary: Giải thích lỗi và gợi ý sửa (LLM) — chưa triển khai
+      summary: Giải thích lỗi và gợi ý sửa
       operationId: explain_explain_post
       requestBody:
         content:
@@ -140,9 +140,13 @@ paths:
           content:
             application/json:
               schema:
-                additionalProperties: true
-                type: object
-                title: Response Explain Explain Post
+                $ref: '#/components/schemas/ExplainResult'
+        '429':
+          description: Hết hạn mức LLM
+        '502':
+          description: Phản hồi LLM không hợp lệ
+        '503':
+          description: LLM chưa khả dụng
         '422':
           description: Validation Error
           content:
@@ -153,7 +157,7 @@ paths:
     post:
       tags:
       - assist
-      summary: Sinh và chạy unit test trong sandbox — chưa triển khai
+      summary: Sinh và chạy unit test trong Docker sandbox
       operationId: tests_tests_post
       requestBody:
         content:
@@ -167,9 +171,15 @@ paths:
           content:
             application/json:
               schema:
-                additionalProperties: true
-                type: object
-                title: Response Tests Tests Post
+                $ref: '#/components/schemas/TestsResult'
+        '400':
+          description: Ngôn ngữ không được hỗ trợ bởi sandbox
+        '429':
+          description: Hết hạn mức LLM
+        '502':
+          description: Phản hồi LLM không hợp lệ
+        '503':
+          description: LLM hoặc Docker sandbox chưa khả dụng
         '422':
           description: Validation Error
           content:
@@ -180,7 +190,7 @@ paths:
     post:
       tags:
       - assist
-      summary: Gợi ý tối ưu hiệu năng — chưa triển khai
+      summary: Gợi ý tối ưu hiệu năng
       operationId: performance_performance_post
       requestBody:
         content:
@@ -194,9 +204,13 @@ paths:
           content:
             application/json:
               schema:
-                additionalProperties: true
-                type: object
-                title: Response Performance Performance Post
+                $ref: '#/components/schemas/PerformanceResult'
+        '429':
+          description: Hết hạn mức LLM
+        '502':
+          description: Phản hồi LLM không hợp lệ
+        '503':
+          description: LLM chưa khả dụng
         '422':
           description: Validation Error
           content:
@@ -205,6 +219,37 @@ paths:
                 $ref: '#/components/schemas/HTTPValidationError'
 components:
   schemas:
+    ExplainResult:
+      properties:
+        function:
+          type: string
+          title: Function
+        cwe:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Cwe
+        risk:
+          type: string
+          enum:
+          - high
+          - medium
+          - low
+          title: Risk
+        explanation:
+          type: string
+          title: Explanation
+        fix_example:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Fix Example
+      type: object
+      required:
+      - function
+      - risk
+      - explanation
+      title: ExplainResult
     Finding:
       properties:
         file:
@@ -335,17 +380,32 @@ components:
       properties:
         language:
           type: string
+          enum:
+          - python
+          - java
+          - javascript
+          - typescript
           title: Language
         function_name:
           type: string
+          maxLength: 256
+          minLength: 1
           title: Function Name
         code:
           type: string
+          maxLength: 20000
+          minLength: 1
           title: Code
         finding:
           anyOf:
           - $ref: '#/components/schemas/Finding'
           - type: 'null'
+        file_content:
+          anyOf:
+          - type: string
+            maxLength: 200000
+          - type: 'null'
+          title: File Content
       type: object
       required:
       - language
@@ -369,6 +429,33 @@ components:
       - language
       - content
       title: ParseRequest
+    PerformanceResult:
+      properties:
+        function:
+          type: string
+          title: Function
+        suggestions:
+          items:
+            $ref: '#/components/schemas/PerformanceSuggestion'
+          type: array
+          title: Suggestions
+      type: object
+      required:
+      - function
+      title: PerformanceResult
+    PerformanceSuggestion:
+      properties:
+        title:
+          type: string
+          title: Title
+        detail:
+          type: string
+          title: Detail
+      type: object
+      required:
+      - title
+      - detail
+      title: PerformanceSuggestion
     Progress:
       properties:
         done:
@@ -478,6 +565,87 @@ components:
       - progress
       - findings
       title: ScanStatus
+    TestAssumptions:
+      properties:
+        inputs:
+          items:
+            $ref: '#/components/schemas/TestInput'
+          type: array
+          title: Inputs
+        mocks:
+          items:
+            type: string
+          type: array
+          title: Mocks
+        notes:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Notes
+      type: object
+      title: TestAssumptions
+    TestInput:
+      properties:
+        name:
+          type: string
+          title: Name
+        type:
+          type: string
+          title: Type
+        example:
+          anyOf:
+          - {}
+          - type: 'null'
+          title: Example
+      type: object
+      required:
+      - name
+      - type
+      title: TestInput
+    TestRunResult:
+      properties:
+        total:
+          type: integer
+          title: Total
+        passed:
+          type: integer
+          title: Passed
+        failed:
+          type: integer
+          title: Failed
+        duration_ms:
+          type: integer
+          title: Duration Ms
+        output:
+          type: string
+          title: Output
+      type: object
+      required:
+      - total
+      - passed
+      - failed
+      - duration_ms
+      - output
+      title: TestRunResult
+    TestsResult:
+      properties:
+        function:
+          type: string
+          title: Function
+        assumptions:
+          $ref: '#/components/schemas/TestAssumptions'
+        test_code:
+          type: string
+          title: Test Code
+        run_result:
+          $ref: '#/components/schemas/TestRunResult'
+      type: object
+      required:
+      - function
+      - assumptions
+      - test_code
+      - run_result
+      title: TestsResult
     ValidationError:
       properties:
         loc:

@@ -69,3 +69,5 @@ df_jsts = pd.read_parquet(f"{BASE_DIR}/cvefixes_js_ts.parquet")
 
 > **Lưu ý quan trọng riêng cho Người 3 (Bảo – JS/TS):**
 > Dù ngưỡng `> 20.000` ký tự đã loại `47.75%` mẫu JavaScript bundle/minified quá lớn, trong `cvefixes_js_ts.parquet` vẫn còn các hàm/file JS nén (minified) dài `< 20.000` ký tự (chỉ có 1–3 dòng nhưng mỗi dòng dài hàng nghìn ký tự). Khi làm sạch dữ liệu, Bảo cần **lọc thêm các mẫu có độ dài trung bình mỗi dòng quá lớn** (ví dụ `len(code) / max(code.count("\n") + 1, 1) > 300` hoặc có dòng đơn lẻ `> 1000` ký tự) trước khi khử trùng lặp và chia `split`.
+
+Pipeline tái lập cho Người 3 nằm tại [`scripts/p3_js/`](scripts/p3_js/README.md): làm sạch/split, thống kê token, Semgrep baseline và lệnh gọi TF-IDF/fine-tune.
