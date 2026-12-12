@@ -1,5 +1,10 @@
 # Nhật ký thí nghiệm JS/TS (tuần 2)
 
+> **Lưu ý (13/12/2026):** nhật ký này dùng bản dữ liệu cũ 11.299 hàm (`build_js_dataset.py`, đã thay thế).
+> Bộ dữ liệu chính thức hiện nay là `p3_js_ts.parquet` 11.757 hàm (`clean_and_split_jsts.py`), xem
+> `reports/week1/p3_js/data_and_baseline.md`. Số E3 dưới đây chỉ giữ làm tham chiếu lịch sử, không so trực tiếp
+> với E1, E2, E4 trên bộ mới. [Khi chạy lại E3 trên 11.757 hàm: thêm mục kết quả mới ở cuối file.]
+
 Ngày chạy: 12/12/2026 (Kaggle, GPU). Seed 42. Tổng kết đầy đủ: `metrics_summary.json` đi kèm checkpoint (không commit).
 
 ## 1. Dữ liệu
