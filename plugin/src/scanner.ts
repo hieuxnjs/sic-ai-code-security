@@ -2,7 +2,7 @@ import * as vscode from "vscode";
 import { cancelScan, Finding, getScan, ScanFile, ScanStatus, startScan } from "./api";
 import { chunk, languageForPath, levelForScore, normalizePath, sleep } from "./util";
 
-interface Collected {
+export interface Collected {
   uri: vscode.Uri;
   file: ScanFile;
 }
@@ -92,11 +92,12 @@ function toDiagnostics(f: Finding): vscode.Diagnostic[] {
   });
 }
 
+/** Hiển thị toàn bộ phát hiện (từ ngưỡng minScore) lên Problems panel; trả về số phát hiện đã hiển thị. */
 export function publish(
   collection: vscode.DiagnosticCollection,
   findings: Finding[],
-  byPath: Map<string, vscode.Uri>,
-  minScore: number
+  minScore: number,
+  byPath: Map<string, vscode.Uri> = new Map()
 ): number {
   const perUri = new Map<string, { uri: vscode.Uri; list: vscode.Diagnostic[] }>();
   let count = 0;
@@ -124,35 +125,50 @@ export function publish(
 export interface ScanOutcome {
   scannedFiles: number;
   skippedFiles: number;
-  findings: number;
+  findings: Finding[]; // toàn bộ phát hiện trả về (chưa lọc theo minScore)
   cancelled: boolean;
+  functions: number;
+  timingsMs: Record<string, number>; // cộng dồn qua các lô
+  durationMs: number;
+}
+
+/** Đọc một tài liệu đang mở thành ScanFile (dùng nội dung trong editor, kể cả khi chưa lưu). */
+export function fileFromDocument(doc: vscode.TextDocument): Collected | undefined {
+  if (doc.uri.scheme !== "file" || !vscode.workspace.getWorkspaceFolder(doc.uri)) {
+    return undefined;
+  }
+  const rel = normalizePath(vscode.workspace.asRelativePath(doc.uri, false));
+  const language = languageForPath(rel);
+  if (!language) {
+    return undefined;
+  }
+  return { uri: doc.uri, file: { path: rel, language, content: doc.getText() } };
 }
 
 /**
- * Quét workspace theo từng lô: POST /scan -> poll GET /scan/{id} -> cập nhật Diagnostics.
- * `onFindings` (tùy chọn) được gọi mỗi khi có danh sách phát hiện mới, kể cả kết quả từng phần,
- * để Tree View cập nhật cùng lúc với Problems panel.
+ * Gửi danh sách file tới AI Service theo từng lô: POST /scan -> poll GET /scan/{id}.
+ * `onFindings` được gọi mỗi khi có danh sách phát hiện mới (kể cả kết quả từng phần của lô đang chạy)
+ * để Problems panel, Tree View và thanh trạng thái cập nhật ngay.
  */
-export async function scanWorkspace(
-  collection: vscode.DiagnosticCollection,
+export async function scanFiles(
+  files: Collected[],
   progress: vscode.Progress<{ message?: string; increment?: number }>,
   token: vscode.CancellationToken,
   onFindings?: (findings: Finding[]) => void
 ): Promise<ScanOutcome> {
-  progress.report({ message: "đang duyệt workspace..." });
-  const { files, skipped } = await collectFiles();
-  const outcome: ScanOutcome = { scannedFiles: 0, skippedFiles: skipped, findings: 0, cancelled: false };
-  if (files.length === 0) {
-    return outcome;
-  }
-
-  const minScore = cfg("minScore", 0.5);
+  const started = Date.now();
+  const outcome: ScanOutcome = {
+    scannedFiles: 0,
+    skippedFiles: 0,
+    findings: [],
+    cancelled: false,
+    functions: 0,
+    timingsMs: {},
+    durationMs: 0,
+  };
   const timeoutMs = cfg("timeoutSeconds", 300) * 1000;
-  const byPath = new Map<string, vscode.Uri>(files.map((c) => [c.file.path, c.uri]));
   const batches = chunk(files, cfg("batchSize", 20));
   const done: Finding[] = []; // phát hiện của các lô đã xong
-  collection.clear();
-  onFindings?.([]);
 
   for (let b = 0; b < batches.length; b++) {
     if (token.isCancellationRequested) {
@@ -160,7 +176,7 @@ export async function scanWorkspace(
       break;
     }
     const batch = batches[b];
-    const label = `lô ${b + 1}/${batches.length}`;
+    const label = batches.length > 1 ? `lô ${b + 1}/${batches.length}` : "đang quét";
     progress.report({ message: `${label}: gửi ${batch.length} file...` });
     const { scan_id } = await startScan(batch.map((c) => c.file));
 
@@ -175,8 +191,6 @@ export async function scanWorkspace(
       last = await getScan(scan_id);
       const p = last.progress;
       progress.report({ message: p ? `${label}: ${p.done}/${p.total} file` : label });
-      // Hiển thị cả kết quả từng phần của lô đang chạy
-      publish(collection, [...done, ...(last.findings ?? [])], byPath, minScore);
       onFindings?.([...done, ...(last.findings ?? [])]);
 
       if (last.status === "done") {
@@ -198,13 +212,34 @@ export async function scanWorkspace(
     if (last?.findings) {
       done.push(...last.findings);
     }
+    outcome.functions += last?.functions ?? 0;
+    for (const [phase, ms] of Object.entries(last?.timings_ms ?? {})) {
+      outcome.timingsMs[phase] = (outcome.timingsMs[phase] ?? 0) + ms;
+    }
     // Nếu hủy giữa chừng thì chỉ tính số file server đã xử lý xong trong lô này
     outcome.scannedFiles += outcome.cancelled ? (last?.progress?.done ?? 0) : batch.length;
     if (outcome.cancelled) {
       break;
     }
   }
-  outcome.findings = publish(collection, done, byPath, minScore);
+  outcome.findings = done;
+  outcome.durationMs = Date.now() - started;
   onFindings?.(done);
+  return outcome;
+}
+
+/** Quét toàn bộ workspace (duyệt file theo sic.scan.include / exclude). */
+export async function scanWorkspace(
+  progress: vscode.Progress<{ message?: string; increment?: number }>,
+  token: vscode.CancellationToken,
+  onFindings?: (findings: Finding[]) => void
+): Promise<ScanOutcome> {
+  progress.report({ message: "đang duyệt workspace..." });
+  const { files, skipped } = await collectFiles();
+  if (files.length === 0) {
+    return { scannedFiles: 0, skippedFiles: skipped, findings: [], cancelled: false, functions: 0, timingsMs: {}, durationMs: 0 };
+  }
+  const outcome = await scanFiles(files, progress, token, onFindings);
+  outcome.skippedFiles = skipped;
   return outcome;
 }
