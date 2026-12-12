@@ -45,6 +45,14 @@ class Settings:
         default_factory=lambda: _resolve(os.getenv("MODEL_CHECKPOINT_DIR", "../checkpoints/unixcoder_best"))
     )
     model_threshold: float = float(os.getenv("MODEL_THRESHOLD_DEFAULT", "0.46"))
+    # Ngưỡng riêng từng ngôn ngữ, ví dụ "python=0.46,java=0.43". Không đặt thì đọc metrics_summary.json
+    # trong thư mục checkpoint của ngôn ngữ đó, cuối cùng mới dùng MODEL_THRESHOLD_DEFAULT.
+    model_thresholds: dict = field(
+        default_factory=lambda: {
+            k.strip().lower(): float(v)
+            for k, v in (item.split("=", 1) for item in os.getenv("MODEL_THRESHOLDS", "").split(",") if "=" in item)
+        }
+    )
     model_max_length: int = int(os.getenv("MODEL_MAX_LENGTH", "512"))
     model_long_code_strategy: str = os.getenv("MODEL_LONG_CODE_STRATEGY", "head_tail")
     model_enabled: bool = os.getenv("MODEL_ENABLED", "1") not in {"0", "false", "False"}

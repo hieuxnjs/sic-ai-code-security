@@ -23,6 +23,7 @@ class HealthResponse(BaseModel):
     llm_provider: Optional[str] = None
     sandbox_available: bool = False
     sandbox_error: Optional[str] = None
+    model_thresholds: dict[str, float] = Field(default_factory=dict, description="Ngưỡng đang dùng cho từng ngôn ngữ có checkpoint")
 
 
 class ScanFile(BaseModel):

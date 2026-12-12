@@ -27,4 +27,8 @@ def health() -> HealthResponse:
         llm_provider=settings.llm_provider,
         sandbox_available=sb_ok,
         sandbox_error=sb_err or None,
+        model_thresholds={
+            lang: predictor.threshold_for(lang) for lang in ("python", "java", "javascript", "typescript")
+            if predictor._checkpoint_for(lang) is not None
+        },
     )
