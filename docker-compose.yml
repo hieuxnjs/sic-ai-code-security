@@ -1,4 +1,6 @@
 # Chạy AI Service: docker compose up --build   (từ thư mục gốc repo)
+# Lần đầu, build thêm image sandbox chạy unit test (chỉ cần làm 1 lần hoặc khi sửa sandbox_image/):
+#   docker build -t sic-sandbox-python:latest ai-service/sandbox_image
 services:
   ai-service:
     build: ./ai-service
@@ -12,5 +14,10 @@ services:
     volumes:
       # Đặt thư mục best_model vào checkpoints/unixcoder_best (hoặc checkpoints/unixcoder_best/python, /java ...)
       - ./checkpoints/unixcoder_best:/models:ro
+      # Cho phép AI Service tạo container sandbox (--network none) để chạy test do LLM sinh.
+      # LƯU Ý: quyền vào Docker socket tương đương quyền quản trị Docker trên máy; chỉ dùng trên máy dev/demo.
+      # Không muốn chạy test: xóa dòng dưới và đặt SANDBOX_ENABLED=0 trong ai-service/.env.
+      - /var/run/docker.sock:/var/run/docker.sock
+    user: root   # cần để dùng Docker socket
     mem_limit: 4g
     restart: unless-stopped
