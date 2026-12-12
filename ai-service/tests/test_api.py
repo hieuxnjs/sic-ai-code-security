@@ -105,3 +105,21 @@ def test_xai_explain_lines_with_tiny_model(tmp_path):
     out = p.explain_lines(code, "python", top_k=2)
     assert out is not None and len(out) <= 2
     assert all(1 <= i <= 3 for i, _ in out)  # không bao giờ chọn dòng chữ ký (0)
+
+
+def test_threshold_per_language(tmp_path, monkeypatch):
+    import json as _json
+
+    from app.config import settings
+    from app.model.predictor import Predictor
+
+    (tmp_path / "java").mkdir()
+    (tmp_path / "java" / "config.json").write_text("{}")
+    (tmp_path / "java" / "metrics_summary.json").write_text(_json.dumps({"threshold_selection": {"threshold": 0.43}}))
+    (tmp_path / "python").mkdir()
+    (tmp_path / "python" / "config.json").write_text("{}")
+    p = Predictor(tmp_path, "head_tail", 512)
+    assert p.threshold_for("java") == 0.43
+    assert p.threshold_for("python") == settings.model_threshold  # không có metrics -> mặc định
+    monkeypatch.setitem(settings.model_thresholds, "python", 0.5)
+    assert p.threshold_for("python") == 0.5

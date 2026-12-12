@@ -13,6 +13,7 @@ Hỗ trợ 1 checkpoint chung, hoặc checkpoint riêng từng ngôn ngữ bằn
 
 from __future__ import annotations
 
+import json
 import logging
 import threading
 from pathlib import Path
@@ -86,6 +87,22 @@ class Predictor:
         pad_id = getattr(config, "pad_token_id", 1)
         safe = int(max_pos) - (int(pad_id) + 1) if getattr(config, "model_type", "") == "roberta" else int(max_pos)
         return min(self.max_length, max(1, safe))
+
+    def threshold_for(self, language: str) -> float:
+        """Ngưỡng cho ngôn ngữ: MODEL_THRESHOLDS > metrics_summary.json của checkpoint > MODEL_THRESHOLD_DEFAULT."""
+        if language in settings.model_thresholds:
+            return settings.model_thresholds[language]
+        path = self._checkpoint_for(language)
+        if path is not None:
+            for cand in (path / "metrics_summary.json", path.parent / "metrics_summary.json"):
+                if cand.is_file():
+                    try:
+                        thr = json.loads(cand.read_text(encoding="utf-8"))["threshold_selection"]["threshold"]
+                        return float(thr)
+                    except (KeyError, ValueError, TypeError, OSError):
+                        log.warning("Không đọc được ngưỡng trong %s", cand)
+                    break
+        return settings.model_threshold
 
     def warmup(self, languages: Sequence[str] = ("python",)) -> None:
         for lang in languages:

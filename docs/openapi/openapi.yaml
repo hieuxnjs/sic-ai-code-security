@@ -430,6 +430,12 @@ components:
           - type: string
           - type: 'null'
           title: Sandbox Error
+        model_thresholds:
+          additionalProperties:
+            type: number
+          type: object
+          title: Model Thresholds
+          description: Ngưỡng đang dùng cho từng ngôn ngữ có checkpoint
       type: object
       required:
       - version
