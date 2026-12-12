@@ -1,0 +1,45 @@
+# Nhật ký thí nghiệm tuần 2 — Fine-tune UniXcoder cho Java
+
+*Chạy ngày 12/12/2026 trên Google Colab (GPU Tesla T4). Mọi lựa chọn cấu hình và ngưỡng chỉ dựa trên tập **val**; tập test chỉ đọc một lần cho cấu hình đã chốt.*
+
+## 1. Môi trường và cấu hình
+
+- Dữ liệu: `data/processed/java.parquet` (7.719 hàm; train 4.955 / val 1.387 / test 1.377), chia theo project, không rò rỉ project/commit giữa các split (xem `reports/week1/p2_java/data_and_baseline.md`).
+- Mô hình: `microsoft/unixcoder-base`, tối đa 512 token, chiến lược cắt `head_tail`, fp16, batch 8 × grad_accum 2 (= 16), lr 2e-5, tối đa 4 epoch, early stopping theo F1 trên val, seed 42.
+- Trọng số lớp tính từ train: `{0: 0.8128, 1: 1.2992}`.
+- Cấu hình được giữ **giống hệt cấu hình đã chốt cho Python** (`reports/week2/p1_python/experiment_log.md`) để so sánh giữa hai ngôn ngữ; chưa dò lưới riêng cho Java.
+- Thống kê độ dài: 12,01% hàm train và 8,07% hàm val vượt 512 token (trung vị 147 / 111 token, p95 khoảng 850 / 790).
+- Mã: `ml/train.py` (không sửa).
+
+## 2. Chọn ngưỡng trên val
+
+Ngưỡng chọn tự động bằng `find_best_threshold` (tối đa F1 với điều kiện Recall ≥ 0,75): **0,43**.
+
+| Tập | Ngưỡng | Precision | Recall | F1 | ROC-AUC | PR-AUC | TN | FP | FN | TP |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| val | 0,43 | 0,3722 | 0,8268 | 0,5133 | 0,5998 | 0,3940 | 295 | 636 | 79 | 377 |
+
+## 3. Kết quả trên test (cấu hình đã chốt, đọc một lần)
+
+| Phương pháp | Ngưỡng | Precision | Recall | F1 | ROC-AUC | PR-AUC |
+|---|---:|---:|---:|---:|---:|---:|
+| E1 Semgrep (`p/java`, `p/security-audit`, `p/owasp-top-ten`) | — | **0,8857** | 0,0680 | 0,1263 | — | — |
+| E2 TF-IDF + RF | — | *chưa chạy* | | | | |
+| **E3 UniXcoder fine-tune (seed 42)** | 0,43 | 0,4552 | **0,7917** | **0,5781** | 0,7347 | 0,6037 |
+
+Ma trận nhầm lẫn E3 trên test: TN 489, FP 432, FN 95, TP 361 (n = 1.377, 456 dương; tỉ lệ dương 0,331).
+
+## 4. Nhận xét
+
+- **So với Semgrep:** mô hình bắt được 361/456 hàm lỗi (Recall 0,79) so với 31/456 của Semgrep (0,07), F1 cao hơn khoảng 4,6 lần. Đổi lại, Precision thấp hơn nhiều (0,46 so với 0,89): mô hình báo nhầm 432 hàm an toàn. Hai phương pháp bổ sung cho nhau, đúng là lý do dùng ensemble (E6): Semgrep cho cảnh báo chắc chắn, mô hình mở rộng độ phủ.
+- **Đạt cổng tuần 2** ("mô hình tốt hơn baseline ở Recall hoặc F1") so với E1. Cần chạy thêm E2 TF-IDF + RF cho Java để có mốc học máy cổ điển như Python.
+- **PR-AUC 0,60** trên test, cao hơn mức ngẫu nhiên (0,33) khoảng 0,27; tốt hơn rõ Python (PR-AUC 0,48, mức ngẫu nhiên 0,385).
+- **Chênh lệch val và test lớn** (ROC-AUC 0,60 so với 0,73; PR-AUC 0,39 so với 0,60). Mỗi tập chỉ có 39 project, nên kết quả phụ thuộc nhiều vào việc project nào rơi vào tập nào. Con số test có thể lạc quan; không nên trình bày 0,73 như mức chắc chắn. Ngưỡng 0,43 vẫn giữ được Recall ≥ 0,75 trên test (0,79).
+- **Giới hạn:** mới có một seed. Với độ lệch chuẩn giữa seed của Python (F1 khoảng 0,019), cần chạy thêm seed 43, 44 để báo cáo trung bình ± độ lệch chuẩn.
+
+## 5. Việc tiếp theo
+
+- [ ] Chạy E2: `python ml/tfidf_baseline.py --data_path data/processed/java.parquet --language java` (CPU, vài phút).
+- [ ] Chạy thêm seed 43, 44 (cùng cấu hình) để ước lượng độ dao động.
+- [ ] Phân tích lỗi: xem 20 ca FP có điểm cao nhất và 20 ca FN, nhóm theo CWE.
+- [x] Bàn giao: `best_model` + `metrics_summary.json` đặt ở `checkpoints/unixcoder_best/java/`; AI Service tự đọc ngưỡng 0,43 từ `metrics_summary.json`.

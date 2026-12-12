@@ -36,6 +36,26 @@ export interface LlmRequest {
   function_name: string;
   code: string;
   finding?: Finding;
+  rules?: string; // nội dung .assistant/rules.md nếu có
+  assumptions?: Assumptions; // giả định dev đã xác nhận (chỉ dùng cho /tests)
+}
+
+/** Kết quả bước 1 của sinh test (/tests/analyze): giả định để dev xác nhận. */
+export interface Assumptions {
+  purpose: string;
+  inputs: { name: string; type: string; example?: unknown }[];
+  mocks: string[];
+  rules: string[];
+  questions: string[];
+  secrets_redacted?: string[];
+}
+
+/** Hàm do AI Service (tree-sitter) tách ra — dùng cho Java/JS/TS. */
+export interface ParsedFunction {
+  name: string;
+  start_line: number;
+  end_line: number;
+  hash: string;
 }
 
 export interface ExplainResult {
@@ -58,6 +78,8 @@ export interface TestRunResult {
   failed: number;
   duration_ms: number;
   output: string;
+  executed?: boolean; // false = test chưa được chạy (thiếu Docker, ngôn ngữ chưa hỗ trợ chạy)
+  timed_out?: boolean;
 }
 
 export interface TestsResult {
@@ -159,6 +181,12 @@ const LLM_TIMEOUT_MS = 90000;
 
 export const explain = (req: LlmRequest) =>
   request<ExplainResult>("POST", "/explain", req, LLM_TIMEOUT_MS);
+
+export const analyzeTests = (req: LlmRequest) =>
+  request<Assumptions>("POST", "/tests/analyze", req, LLM_TIMEOUT_MS);
+
+export const parseFunctions = (language: string, content: string, path: string) =>
+  request<ParsedFunction[]>("POST", "/parse", { language, content, path });
 
 export const generateTests = (req: LlmRequest) =>
   request<TestsResult>("POST", "/tests", req, LLM_TIMEOUT_MS);

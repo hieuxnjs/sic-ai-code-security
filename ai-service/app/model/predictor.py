@@ -13,6 +13,7 @@ Hỗ trợ 1 checkpoint chung, hoặc checkpoint riêng từng ngôn ngữ bằn
 
 from __future__ import annotations
 
+import json
 import logging
 import threading
 from pathlib import Path
@@ -87,6 +88,22 @@ class Predictor:
         safe = int(max_pos) - (int(pad_id) + 1) if getattr(config, "model_type", "") == "roberta" else int(max_pos)
         return min(self.max_length, max(1, safe))
 
+    def threshold_for(self, language: str) -> float:
+        """Ngưỡng cho ngôn ngữ: MODEL_THRESHOLDS > metrics_summary.json của checkpoint > MODEL_THRESHOLD_DEFAULT."""
+        if language in settings.model_thresholds:
+            return settings.model_thresholds[language]
+        path = self._checkpoint_for(language)
+        if path is not None:
+            for cand in (path / "metrics_summary.json", path.parent / "metrics_summary.json"):
+                if cand.is_file():
+                    try:
+                        thr = json.loads(cand.read_text(encoding="utf-8"))["threshold_selection"]["threshold"]
+                        return float(thr)
+                    except (KeyError, ValueError, TypeError, OSError):
+                        log.warning("Không đọc được ngưỡng trong %s", cand)
+                    break
+        return settings.model_threshold
+
     def warmup(self, languages: Sequence[str] = ("python",)) -> None:
         for lang in languages:
             self._load(lang)
@@ -135,6 +152,26 @@ class Predictor:
                 logits = loaded.model(input_ids=ids, attention_mask=mask).logits
                 probs.extend(torch.softmax(logits, dim=-1)[:, 1].tolist())
         return probs
+
+
+    def explain_lines(self, code: str, language: str, top_k: int = 3, max_lines: int = 60) -> Optional[list[tuple[int, float]]]:
+        """XAI bằng che từng dòng (occlusion): bỏ lần lượt từng dòng, đo xác suất giảm bao nhiêu.
+
+        Trả danh sách (chỉ số dòng trong ``code`` tính từ 0, mức đóng góp) của tối đa ``top_k`` dòng làm
+        xác suất "có lỗi" giảm nhiều nhất khi bị bỏ. None nếu chưa có mô hình. Không phụ thuộc kiến trúc
+        mô hình nên dùng được cho mọi checkpoint; chi phí = số dòng lần suy luận (giới hạn ``max_lines``).
+        """
+        lines = code.split("\n")
+        candidates = [i for i, ln in enumerate(lines) if ln.strip() and i > 0][:max_lines]  # bỏ dòng chữ ký hàm
+        if not candidates:
+            return []
+        variants = [code] + ["\n".join(lines[:i] + lines[i + 1:]) for i in candidates]
+        probs = self.predict(variants, language)
+        if probs is None:
+            return None
+        base = probs[0]
+        scored = sorted(((i, base - p) for i, p in zip(candidates, probs[1:])), key=lambda x: -x[1])
+        return [(i, round(d, 4)) for i, d in scored[:top_k] if d > 0.005]
 
 
 predictor = Predictor(

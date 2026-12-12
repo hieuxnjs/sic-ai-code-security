@@ -75,6 +75,12 @@ export function renderTests(r: TestsResult): string {
   const notes = a.notes ? `<p>${e(a.notes)}</p>` : "";
   const run = r.run_result;
   const ok = run.total > 0 && run.failed === 0;
+  const runSummary =
+    run.executed === false
+      ? `<p><span class="badge medium">Test chưa được chạy</span></p>`
+      : `<p><span class="badge ${ok ? "ok" : "fail"}">${run.passed}/${run.total} đạt</span> · ${run.failed} lỗi · ${run.duration_ms} ms${
+          run.timed_out ? " · hết thời gian" : ""
+        }</p>`;
   return `<h2>Giả định về ngữ cảnh</h2>
 <h3>Tham số đầu vào</h3>${inputs}
 <h3>Thành phần được giả lập (mock)</h3>${mocks}
@@ -82,7 +88,7 @@ ${notes}
 <h2>Mã unit test</h2>
 <pre>${e(r.test_code)}</pre>
 <h2>Kết quả chạy test</h2>
-<p><span class="badge ${ok ? "ok" : "fail"}">${run.passed}/${run.total} đạt</span> · ${run.failed} lỗi · ${run.duration_ms} ms</p>
+${runSummary}
 <pre>${e(run.output)}</pre>
 ${AI_NOTE}`;
 }

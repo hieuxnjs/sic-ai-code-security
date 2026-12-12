@@ -45,9 +45,19 @@ class Settings:
         default_factory=lambda: _resolve(os.getenv("MODEL_CHECKPOINT_DIR", "../checkpoints/unixcoder_best"))
     )
     model_threshold: float = float(os.getenv("MODEL_THRESHOLD_DEFAULT", "0.46"))
+    # Ngưỡng riêng từng ngôn ngữ, ví dụ "python=0.46,java=0.43". Không đặt thì đọc metrics_summary.json
+    # trong thư mục checkpoint của ngôn ngữ đó, cuối cùng mới dùng MODEL_THRESHOLD_DEFAULT.
+    model_thresholds: dict = field(
+        default_factory=lambda: {
+            k.strip().lower(): float(v)
+            for k, v in (item.split("=", 1) for item in os.getenv("MODEL_THRESHOLDS", "").split(",") if "=" in item)
+        }
+    )
     model_max_length: int = int(os.getenv("MODEL_MAX_LENGTH", "512"))
     model_long_code_strategy: str = os.getenv("MODEL_LONG_CODE_STRATEGY", "head_tail")
     model_enabled: bool = os.getenv("MODEL_ENABLED", "1") not in {"0", "false", "False"}
+    # Số phát hiện (điểm cao nhất, có mô hình tham gia) được tính XAI che-từng-dòng; 0 = tắt
+    xai_top_n: int = int(os.getenv("XAI_TOP_N", "5"))
 
     # Semgrep: danh sách config cách nhau bởi dấu phẩy. Mặc định dùng bộ luật local trong ai-service/rules
     # (chạy offline). Có thể thêm gói registry như "p/python,p/java" nếu máy có mạng.
@@ -64,10 +74,19 @@ class Settings:
     max_files_per_scan: int = int(os.getenv("MAX_FILES_PER_SCAN", "500"))
     max_file_bytes: int = int(os.getenv("MAX_FILE_BYTES", str(400 * 1024)))
 
-    # LLM (dùng cho /explain, /tests, /performance — chưa triển khai)
-    llm_provider: str = os.getenv("LLM_PROVIDER", "gemini")
-    llm_api_key: str = os.getenv("LLM_API_KEY", "")
-    llm_model_name: str = os.getenv("LLM_MODEL_NAME", "")
+    # LLM (dùng cho /explain, /tests, /performance)
+    llm_provider: str = os.getenv("LLM_PROVIDER", "gemini").strip().lower()
+    llm_api_key: str = os.getenv("LLM_API_KEY", "").strip()
+    llm_model_name: str = os.getenv("LLM_MODEL_NAME", "").strip()
+    llm_base_url: str = os.getenv("LLM_BASE_URL", "").strip()
+    llm_timeout_seconds: float = float(os.getenv("LLM_TIMEOUT_SECONDS", "60"))
+
+    # Docker sandbox chạy unit test
+    sandbox_enabled: bool = os.getenv("SANDBOX_ENABLED", "1") not in {"0", "false", "False"}
+    sandbox_image: str = os.getenv("SANDBOX_IMAGE", "sic-sandbox-python:latest")
+    sandbox_timeout_seconds: int = int(os.getenv("SANDBOX_TIMEOUT_SECONDS", "10"))
+    sandbox_memory_limit: str = os.getenv("SANDBOX_MEMORY_LIMIT", "256m")
+    sandbox_cpus: str = os.getenv("SANDBOX_CPUS", "0.5")
 
 
 settings = Settings()

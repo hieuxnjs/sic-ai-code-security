@@ -78,3 +78,48 @@ def test_path_traversal_in_file_path_is_ignored():
     st = _wait(r.json()["scan_id"])
     assert st["status"] == "done"
     assert {f["file"] for f in st["findings"]} == {"ok.py"}
+
+
+def test_xai_explain_lines_with_tiny_model(tmp_path):
+    """Dùng mô hình RoBERTa tí hon sinh ngẫu nhiên để kiểm tra đường đi XAI (không cần checkpoint thật)."""
+    pytest.importorskip("torch")
+    transformers = pytest.importorskip("transformers")
+    from tokenizers import Tokenizer, models, pre_tokenizers, trainers
+
+    from app.model.predictor import Predictor
+
+    tok = Tokenizer(models.BPE(unk_token="<unk>"))
+    tok.pre_tokenizer = pre_tokenizers.ByteLevel()
+    tok.train_from_iterator(["def f(x):\n    return eval(x)\n"] * 5,
+                            trainers.BpeTrainer(vocab_size=300, special_tokens=["<s>", "<pad>", "</s>", "<unk>"]))
+    fast = transformers.PreTrainedTokenizerFast(tokenizer_object=tok, bos_token="<s>", eos_token="</s>",
+                                                cls_token="<s>", sep_token="</s>", pad_token="<pad>", unk_token="<unk>")
+    cfg = transformers.RobertaConfig(vocab_size=len(fast), hidden_size=16, num_hidden_layers=1, num_attention_heads=2,
+                                     intermediate_size=32, max_position_embeddings=514, pad_token_id=1, num_labels=2)
+    ckpt = tmp_path / "python"
+    transformers.RobertaForSequenceClassification(cfg).save_pretrained(ckpt)
+    fast.save_pretrained(ckpt)
+
+    p = Predictor(tmp_path, "head_tail", 512)
+    code = "def f(x):\n    y = x\n    z = y + 1\n    return eval(z)\n"
+    out = p.explain_lines(code, "python", top_k=2)
+    assert out is not None and len(out) <= 2
+    assert all(1 <= i <= 3 for i, _ in out)  # không bao giờ chọn dòng chữ ký (0)
+
+
+def test_threshold_per_language(tmp_path, monkeypatch):
+    import json as _json
+
+    from app.config import settings
+    from app.model.predictor import Predictor
+
+    (tmp_path / "java").mkdir()
+    (tmp_path / "java" / "config.json").write_text("{}")
+    (tmp_path / "java" / "metrics_summary.json").write_text(_json.dumps({"threshold_selection": {"threshold": 0.43}}))
+    (tmp_path / "python").mkdir()
+    (tmp_path / "python" / "config.json").write_text("{}")
+    p = Predictor(tmp_path, "head_tail", 512)
+    assert p.threshold_for("java") == 0.43
+    assert p.threshold_for("python") == settings.model_threshold  # không có metrics -> mặc định
+    monkeypatch.setitem(settings.model_thresholds, "python", 0.5)
+    assert p.threshold_for("python") == 0.5
