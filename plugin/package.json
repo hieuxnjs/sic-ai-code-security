@@ -118,7 +118,8 @@
     "compile": "tsc -p ./",
     "watch": "tsc -watch -p ./",
     "mock": "node mock-server/server.js",
-    "test:util": "node out/util.test.js"
+    "test:util": "node out/util.test.js",
+    "package": "npm run compile && npx --yes @vscode/vsce package --allow-missing-repository --skip-license"
   },
   "devDependencies": {
     "@types/node": "^20.0.0",
