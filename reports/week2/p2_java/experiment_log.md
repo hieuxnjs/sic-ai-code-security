@@ -1,3 +1,4 @@
+### Author: DinhManH342005
 # Nhật ký thí nghiệm tuần 2 — Fine-tune UniXcoder cho Java
 
 *Chạy ngày 12/12/2026 trên Google Colab (GPU Tesla T4). Mọi lựa chọn cấu hình và ngưỡng chỉ dựa trên tập **val**; tập test chỉ đọc một lần cho cấu hình đã chốt.*
@@ -29,6 +30,18 @@ Ngưỡng chọn tự động bằng `find_best_threshold` (tối đa F1 với �
 
 Ma trận nhầm lẫn E3 trên test: TN 489, FP 432, FN 95, TP 361 (n = 1.377, 456 dương; tỉ lệ dương 0,331).
 
+### E6 — Ensemble Java (test)
+
+Bảng dưới đây báo cáo kết quả E6 trên test; cấu hình model/ensemble được chọn trên val.
+
+| Cấu hình | Chọn trên val | Precision | Recall | F1 | ROC-AUC | PR-AUC | TP | FP | FN |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| E1_semgrep | — | 0,9639 | 0,1754 | 0,2968 | — | — | 80 | 3 | 376 |
+| E3_model | threshold=0,43 | 0,4552 | 0,7917 | 0,5781 | 0,7348 | 0,6038 | 361 | 432 | 95 |
+| E6a_or | model_threshold=0,43 | 0,4541 | 0,7917 | 0,5771 | — | — | 361 | 434 | 95 |
+| E6b_and | model_threshold=0,81 | 1,0000 | 0,1250 | 0,2222 | — | — | 57 | 0 | 399 |
+| E6c_fusion | weight=0,0, threshold=0,43 | 0,4552 | 0,7917 | 0,5781 | 0,7348 | 0,6038 | 361 | 432 | 95 |
+
 ## 4. Nhận xét
 
 - **So với Semgrep:** mô hình bắt được 361/456 hàm lỗi (Recall 0,79) so với 31/456 của Semgrep (0,07), F1 cao hơn khoảng 4,6 lần. Đổi lại, Precision thấp hơn nhiều (0,46 so với 0,89): mô hình báo nhầm 432 hàm an toàn. Hai phương pháp bổ sung cho nhau, đúng là lý do dùng ensemble (E6): Semgrep cho cảnh báo chắc chắn, mô hình mở rộng độ phủ.
@@ -44,3 +57,19 @@ Ma trận nhầm lẫn E3 trên test: TN 489, FP 432, FN 95, TP 361 (n = 1.377, 
 - [ ] Chạy thêm seed 43, 44 (cùng cấu hình, trên Kaggle/Colab) để ước lượng độ dao động.
 - [ ] Phân tích lỗi: xem 20 ca FP có điểm cao nhất và 20 ca FN, nhóm theo CWE (làm cùng E6 ở Tuần 3).
 - [x] Bàn giao: `best_model` + `metrics_summary.json` đặt ở `checkpoints/unixcoder_best/java/`; AI Service tự đọc ngưỡng 0,43 từ `metrics_summary.json`.
+
+---
+
+## Cập nhật Thí nghiệm E6 — Ensemble (UniXcoder + Semgrep) trên tập `test` Java
+
+*Cấu hình chọn trên tập `val` (1.387 hàm), đánh giá chính thức 1 lần trên tập `test` (1.377 hàm).*
+
+| Cấu hình | Chọn trên `val` | Precision | Recall | F1 | ROC-AUC | PR-AUC | TP | FP | FN |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `E1_semgrep` (rules local) | — | 0.9639 | 0.1754 | 0.2968 | — | — | 80 | 3 | 376 |
+| `E3_model` (UniXcoder) | `threshold=0.43` | 0.4552 | 0.7917 | **0.5781** | **0.7348** | **0.6038** | 361 | 432 | 95 |
+| `E6a_or` | `model_threshold=0.43` | 0.4541 | 0.7917 | 0.5771 | — | — | 361 | 434 | 95 |
+| `E6b_and` | `model_threshold=0.81` | **1.0000** | 0.1250 | 0.2222 | — | — | 57 | **0** | 399 |
+| `E6c_fusion` | `weight=0.0, threshold=0.43` | 0.4552 | 0.7917 | **0.5781** | **0.7348** | **0.6038** | 361 | 432 | 95 |
+
+*Xem phân tích lỗi chi tiết (Top 20 FP / Top 20 FN theo CWE) tại [`reports/week3/p2_java/ensemble_and_error_analysis.md`](../../week3/p2_java/ensemble_and_error_analysis.md).*
