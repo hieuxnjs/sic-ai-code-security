@@ -1,0 +1,147 @@
+export interface SlideMeta {
+  id: number;
+  code: string;
+  section: string;
+  title: string;
+  note: string;
+  phase: 1 | 2;
+}
+
+export const SLIDES_META: SlideMeta[] = [
+  {
+    id: 1,
+    code: '01',
+    section: '01 · Giới thiệu',
+    title: 'SIC Code Assistant',
+    note: 'Nhóm xây dựng SIC Code Assistant — một trợ lý bảo mật chạy ngay trong VS Code cho Python, Java và JS/TS. Điểm khác biệt cốt lõi là quét bảo mật chạy 100% local bằng Semgrep kết hợp mô hình UniXcoder fine-tune; LLM chỉ được gọi khi lập trình viên chủ động bấm lệnh.',
+    phase: 1,
+  },
+  {
+    id: 2,
+    code: '02',
+    section: '01 · Bối cảnh',
+    title: 'Vấn đề cần giải quyết',
+    note: 'Bài toán không phải thay thế hoàn toàn luật tĩnh bằng AI hay gửi hết code lên ChatGPT. Chúng tôi kết hợp luật tĩnh chính xác, mô hình cục bộ phủ rộng và chỉ dùng LLM theo yêu cầu với sự kiểm soát của lập trình viên.',
+    phase: 1,
+  },
+  {
+    id: 3,
+    code: '03',
+    section: '01 · Phạm vi',
+    title: 'Mục tiêu & Phạm vi hỗ trợ hiện tại',
+    note: 'Cả 4 ngôn ngữ đều chạy chung một mô hình E4 đa ngôn ngữ kết hợp 25 luật Semgrep cục bộ. Riêng bước tự động chạy test trong Docker sandbox hiện hoàn chỉnh cho Python bằng pytest.',
+    phase: 1,
+  },
+  {
+    id: 4,
+    code: '04',
+    section: '02 · Kiến trúc',
+    title: 'Kiến trúc tổng thể & Hai luồng xử lý',
+    note: 'Kiến trúc hai luồng đảm bảo mã nguồn workspace không bao giờ tự động rời khỏi máy khi quét. Nếu mất mạng hoặc hết hạn mức LLM, luồng quét bảo mật vẫn hoạt động bình thường.',
+    phase: 1,
+  },
+  {
+    id: 5,
+    code: '05',
+    section: '03 · Dữ liệu',
+    title: 'Dữ liệu (26.650 hàm) & Kỷ luật chống rò rỉ',
+    note: 'Kết quả AI chỉ có ý nghĩa khi không rò rỉ dữ liệu. Nhóm loại hơn 80 nghìn hàm minified nhiễu ở JS/TS, khử trùng lặp SHA-256 trước khi chia theo project và tuyệt đối không dùng tập test để chọn ngưỡng.',
+    phase: 1,
+  },
+  {
+    id: 6,
+    code: '06',
+    section: '03 · Mô hình',
+    title: 'Pipeline mô hình & Lộ trình thực nghiệm (E1–E7)',
+    note: 'Nhóm không chỉ train một mô hình rồi dừng, mà thiết kế chuỗi 7 thí nghiệm E1 đến E7 để so sánh sòng phẳng với luật tĩnh, học máy cổ điển, CodeBERT và LLM zero-shot.',
+    phase: 1,
+  },
+  {
+    id: 7,
+    code: '07',
+    section: '04 · Thực nghiệm',
+    title: 'Kết quả Mô hình riêng (E3): Python & Java',
+    note: 'Cả Python và Java đều vượt E1 và E2 về F1, ROC-AUC và PR-AUC, đồng thời cắt giảm mạnh số ca báo nhầm so với TF-IDF. Nhóm cũng đo 3 seed để phản ánh trung thực độ dao động thay vì chỉ chọn seed đẹp nhất.',
+    phase: 1,
+  },
+  {
+    id: 8,
+    code: '08',
+    section: '04 · Thực nghiệm',
+    title: 'Mô hình đa ngôn ngữ E4 vs CodeBERT E5',
+    note: 'So với CodeBERT, UniXcoder đạt ROC-AUC và PR-AUC cao hơn trên cả 4 ngôn ngữ và giảm gần một nửa số hàm bị cắt cụt trên 512 token. Đặc biệt, học chuyển giao đa ngôn ngữ giúp JavaScript và TypeScript vượt rõ baseline, cho phép đóng gói gọn bằng đúng một mô hình.',
+    phase: 1,
+  },
+  {
+    id: 9,
+    code: '09',
+    section: '04 · Thực nghiệm',
+    title: 'Hybrid Ensemble 2 tầng (E6): Semgrep + UniXcoder',
+    note: 'Ensemble không nhằm ép F1 tăng đột biến, mà tạo ra hệ thống cảnh báo hai tầng thực dụng: tầng đồng thuận đạt Precision gần 90% đến 100% để xử lý ngay, tầng mở rộng giữ độ phủ trên 81% cho lập trình viên rà soát.',
+    phase: 2,
+  },
+  {
+    id: 10,
+    code: '10',
+    section: '04 · Đối chứng',
+    title: 'Đối chứng LLM Zero-shot (E7)',
+    note: 'Thực nghiệm E7 trên 150 hàm chứng minh LLM zero-shot bỏ sót hơn 76% lỗ hổng, chậm gấp 2,4 lần CPU và vướng rate-limit. Do đó mô hình cục bộ phụ trách quét toàn dự án, còn LLM chỉ dùng theo yêu cầu để giải thích và sinh test.',
+    phase: 2,
+  },
+  {
+    id: 11,
+    code: '11',
+    section: '04 · Tối ưu & XAI',
+    title: 'Benchmark CPU (FP32 vs INT8) & XAI Định vị dòng',
+    note: 'Chúng tôi đã thử nén Dynamic INT8 để chạy CPU nhanh hơn 1,29 lần, nhưng đo lại thấy tụt tới 11% PR-AUC nên quyết định giữ FP32 để bảo toàn độ chính xác. Với XAI, phương pháp che từng dòng chỉ đúng dòng SQLi trên ca chuẩn, đồng thời giúp nhóm nhận ra điểm cần hiệu chuẩn xác suất.',
+    phase: 2,
+  },
+  {
+    id: 12,
+    code: '12',
+    section: '04 · Thực tế',
+    title: 'Quét thực tế dự án OWASP WebGoat',
+    note: 'Quét thực tế trên WebGoat cho thấy đúng hai mặt của mô hình: nó bắt trúng lỗ hổng Deserialization CWE-502 mà luật offline bỏ lọt, nhưng top-20 vẫn nhiều báo nhầm. Đây là lý do giao diện ưu tiên cảnh báo đồng thuận, giới hạn top-N và luôn giữ con người trong vòng xác nhận.',
+    phase: 2,
+  },
+  {
+    id: 13,
+    code: '13',
+    section: '05 · Sản phẩm',
+    title: 'Trải nghiệm Plugin VS Code & Kịch bản Demo',
+    note: 'Plugin biến toàn bộ pipeline AI phía sau thành trải nghiệm tự nhiên ngay trong editor: gạch đúng dòng, phân tầng rủi ro rõ ràng và yêu cầu lập trình viên xác nhận giả định trước khi sinh test.',
+    phase: 2,
+  },
+  {
+    id: 14,
+    code: '14',
+    section: '05 · Bảo mật',
+    title: 'An toàn, Quyền riêng tư & Triển khai Docker',
+    note: 'Mọi code do LLM sinh ra đều được coi là không tin cậy và chỉ chạy trong Docker không mạng, giới hạn 256 MB RAM và 10 giây. Cả hệ thống đóng gói bằng Docker Compose và file .vsix để cài nhanh trên máy sạch.',
+    phase: 2,
+  },
+  {
+    id: 15,
+    code: '15',
+    section: '06 · Đánh giá',
+    title: 'Hạn chế trung thực & Cách sản phẩm giảm thiểu',
+    note: 'Nhóm trình bày trung thực các giới hạn của mô hình mức hàm hiện tại. Chính vì những giới hạn này mà sản phẩm được định vị là trợ lý hỗ trợ rà soát có phân tầng tin cậy, chứ không phải công cụ thay thế hoàn toàn kỹ sư bảo mật.',
+    phase: 2,
+  },
+  {
+    id: 16,
+    code: '16',
+    section: '06 · Tổng kết',
+    title: 'Kết luận & Hướng phát triển',
+    note: 'SIC Code Assistant chứng minh một hướng đi thực tế cho AI trong bảo mật mã nguồn: quét cục bộ bảo vệ quyền riêng tư, kết hợp đa tín hiệu để giảm báo nhầm và luôn giữ lập trình viên làm trung tâm.',
+    phase: 2,
+  },
+  {
+    id: 17,
+    code: '17',
+    section: '07 · Hỏi đáp',
+    title: 'Q&A & Phản biện Hội đồng',
+    note: 'Sẵn sàng mở nhanh 9 thẻ câu hỏi phản biện trọng tâm kèm số liệu thực nghiệm E1–E7 để trả lời Hội đồng.',
+    phase: 2,
+  },
+];

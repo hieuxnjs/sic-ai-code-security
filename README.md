@@ -57,11 +57,11 @@ sic-ai-code-security/
 ```
 
 ### Tài liệu tham chiếu nhanh
-- Tổng quan hệ thống: [`docs/01_tong_quan_he_thong.md`](docs/01_tong_quan_he_thong.md)
-- Kế hoạch 4 tuần: [`docs/02_ke_hoach_4_tuan.md`](docs/02_ke_hoach_4_tuan.md)
-- Quy trình luồng xử lý & mô hình: [`docs/03_quy_trinh_model_va_luong_xu_ly.md`](docs/03_quy_trinh_model_va_luong_xu_ly.md)
-- Chuẩn output dữ liệu 10 cột: [`docs/04_chuan_output_du_lieu.md`](docs/04_chuan_output_du_lieu.md) và [`data/README.md`](data/README.md)
-- Báo cáo tổng hợp & kịch bản slide: [`docs/06_bao_cao_tong_hop_slide.md`](docs/06_bao_cao_tong_hop_slide.md)
+- Tổng quan hệ thống: [docs/01_tong_quan_he_thong.md](docs/01_tong_quan_he_thong.md)
+- Kế hoạch 4 tuần: [docs/02_ke_hoach_4_tuan.md](docs/02_ke_hoach_4_tuan.md)
+- Quy trình luồng xử lý & mô hình: [docs/03_quy_trinh_model_va_luong_xu_ly.md](docs/03_quy_trinh_model_va_luong_xu_ly.md)
+- Chuẩn output dữ liệu 10 cột: [docs/04_chuan_output_du_lieu.md](docs/04_chuan_output_du_lieu.md) và [data/README.md](data/README.md)
+- Báo cáo tổng hợp & kịch bản slide: [docs/06_bao_cao_tong_hop_slide.md](docs/06_bao_cao_tong_hop_slide.md). Chi tiết tại:  [SLIDES_sic-code-assistant/README.md](SLIDES_sic-code-assistant/README.md)
 
 ---
 
